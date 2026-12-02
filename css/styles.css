@@ -49,6 +49,9 @@
   --tap-min: 48px;
   --tap: 56px;
   --tabbar-height: 56px;
+
+  /* Margem de cima das páginas: a barra de estado do iPhone (0 no PC) + 16 px. */
+  --page-top: calc(var(--space-2) + env(safe-area-inset-top));
 }
 
 /* ---------- Base ---------- */
@@ -75,27 +78,28 @@ main {
   max-width: 480px;
   margin: 0 auto;
   /* Margens seguras do iPhone (notch em cima, barra em baixo). */
-  padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-2)
-    calc(var(--space-2) + env(safe-area-inset-bottom));
+  padding: var(--page-top) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
 }
 
 /* ---------- Margens seguras na app instalada (iPhone) ---------- */
 
 /* A barra de estado é transparente (black-translucent) e a página desenha-se
-   por baixo dela. Esta faixa fixa, sólida e da largura toda ocupa essa zona:
-   - o conteúdo que sobe com o scroll passa por baixo dela, em vez de aparecer
-     atrás da hora e da bateria;
-   - o iOS 26 escurece/desfoca o topo das apps instaladas, mas quando encontra
-     um elemento fixo e opaco junto à borda usa a cor dele em vez do efeito.
-   No PC e no Safari a margem é 0, por isso a faixa não ocupa espaço. Não
-   pôr no topo nada transparente nem com backdrop-filter. */
+   por baixo dela. O iOS 26 escurece/desfoca essa zona e um pouco abaixo dela,
+   a não ser que encontre, logo abaixo da barra de estado, um elemento fixo,
+   opaco, da largura toda e com mais de 10 px de altura: aí pinta a zona com a
+   cor desse elemento.
+   Esta faixa é esse elemento. Vai do topo até onde começa o conteúdo
+   (--page-top, a margem de cima do <main>), por isso com a página no topo não
+   tapa nada; ao fazer scroll, o conteúdo passa por baixo dela.
+   - Não pode ter pointer-events: none (o iOS procura-a tocando nesse ponto).
+   - Não pôr no topo nada transparente nem com backdrop-filter. */
 .status-bar-bg {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 10; /* por cima do conteúdo; o splash (100) e os diálogos ficam por cima dela */
-  height: env(safe-area-inset-top);
+  height: var(--page-top);
   background: var(--color-bg);
 }
 
@@ -105,10 +109,18 @@ main {
    ficava acima do fundo, com uma faixa do fundo da página por baixo.
    Com a página pelo menos da altura do ecrã, o iOS dá-lhe o ecrã inteiro.
    O min() impede que a página fique mais alta do que o ecrã (e ganhe scroll)
-   quando o iOS já dá o ecrã inteiro. */
+   quando o iOS já dá o ecrã inteiro.
+   overscroll-behavior: tira o "elástico" do iOS, que deixava puxar a página
+   mesmo quando ela cabe no ecrã (e depois voltava para cima). Só na app
+   instalada; no Safari fica o comportamento normal do browser. */
 @media (display-mode: standalone) {
   html {
     min-height: min(100lvh, calc(100% + env(safe-area-inset-top)));
+  }
+
+  html,
+  body {
+    overscroll-behavior: none;
   }
 }
 
