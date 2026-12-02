@@ -108,6 +108,17 @@ Trabalha uma fase de cada vez; não avances sem eu pedir.
 3. **v3:** separador de estatísticas.
 4. **v4:** sincronização com um repositório privado `gym-data` via API do GitHub (um ficheiro JSON por treino, token fine-grained guardado no dispositivo).
 
+## PWA e cache offline (v2)
+
+- `sw.js` (na raiz) guarda a app em cache e responde **primeiro com a cache**. A cache chama-se `gym-tracker-<CACHE_VERSION>`.
+- **Qualquer alteração publicada a ficheiros da app (incluindo `plan.json`) sobe `CACHE_VERSION` em `sw.js` (`v1`, `v2`, …), no mesmo commit.** Sem isso, o iPhone fica na versão anterior.
+- Um ficheiro novo da app entra também na lista `APP_FILES` de `sw.js`.
+- Uma versão nova instala-se em segundo plano e só ativa quando eu carrego em "Atualizar" (aviso que não aparece no ecrã de treino) ou quando a app é fechada e reaberta. O separador Dados mostra a versão em uso.
+- Os treinos estão no IndexedDB, não na cache: trocar ou apagar a cache não os afeta.
+- Em `localhost` o service worker não é registado (para não servir ficheiros antigos durante o desenvolvimento); para o testar, abrir com `?sw` no endereço.
+- `manifest.webmanifest` usa caminhos relativos (`"./"`) para funcionar em `/gym-app/` no GitHub Pages e em `/` no PC.
+- No iOS, a app instalada no ecrã principal tem armazenamento separado do Safari: os dados passam de um para o outro com Exportar / Importar.
+
 ## Convenções
 
 - Commits pequenos, um por funcionalidade, com mensagens em português.
