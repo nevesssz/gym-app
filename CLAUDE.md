@@ -16,6 +16,21 @@ Estou a usar este projeto para aprender. No fim de cada tarefa, explica em pouca
 - Mobile-first e responsivo; tem de funcionar também num browser de PC.
 - Interface em português de Portugal.
 
+## Segurança
+
+O repositório é **público** (GitHub Pages): tudo o que for commitado fica visível para qualquer pessoa, incluindo o histórico.
+
+- **Nunca commitar tokens, credenciais nem exports de dados** (ex.: as cópias `delta-AAAA-MM-DD.json` do separador Dados).
+- O token da sincronização (v4) fica só no dispositivo, guardado pela app; nunca no código, em `plan.json` nem noutro ficheiro do repositório.
+- Os treinos vivem no IndexedDB do dispositivo (e, na v4, no repositório privado `gym-data`), nunca neste repositório.
+- Se alguma coisa sensível chegar a ser commitada, apagá-la num commit novo não chega (fica no histórico): o token tem de ser revogado.
+
+## Partilha
+
+- A app tem de funcionar **a 100% sem sincronização**. Nenhum ecrã pode depender da v4 nem pedir um token.
+- A v4 é opcional e só aparece em **Dados → Sincronização**.
+- Antes de partilhar a app com outras pessoas: **edição do plano na app**, guardada localmente no dispositivo, com `plan.json` a servir apenas de plano inicial (fase v5, ver "Fases").
+
 ## Design
 
 - Simples e funcional. Cores planas, **sem gradientes**, sem sombras exageradas, sem animações decorativas.
@@ -43,7 +58,7 @@ Tudo está definido em variáveis no topo de `css/styles.css`. **Não usar cores
 
 ## Plano de treino
 
-O plano está em `plan.json` (fonte de verdade; não o dupliques no código). Split upper/lower, 4 treinos por semana.
+O plano está em `plan.json` (fonte de verdade; não o dupliques no código). Split upper/lower, 4 treinos por semana. A partir da v5 passa a ser só o plano inicial (ver "Partilha").
 
 - Cada exercício tem `id` estável, `name`, `sets` (séries de trabalho), `repMin`, `repMax` e `step` (incremento de peso em kg).
 - As séries de aquecimento **não se registam**.
@@ -109,7 +124,8 @@ Trabalha uma fase de cada vez; não avances sem eu pedir.
 1. **v1:** ecrã principal, ecrã de treino, persistência em IndexedDB, exportar/importar JSON.
 2. **v2:** PWA instalável no iPhone (manifest com `display: standalone`, ícones, service worker com cache offline).
 3. **v3:** separador de estatísticas.
-4. **v4:** sincronização com um repositório privado `gym-data` via API do GitHub (um ficheiro JSON por treino, token fine-grained guardado no dispositivo).
+4. **v4:** sincronização com um repositório privado `gym-data` via API do GitHub (um ficheiro JSON por treino, token fine-grained guardado no dispositivo). Opcional, em Dados → Sincronização (ver "Partilha").
+5. **v5:** edição do plano na app, guardada localmente; `plan.json` passa a ser só o plano inicial. Vem depois da v3, não depende da v4 e é obrigatória antes de partilhar a app.
 
 ## PWA e cache offline (v2)
 
