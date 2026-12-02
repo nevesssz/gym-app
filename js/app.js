@@ -1,11 +1,14 @@
 // Arranque da app, separadores e mudança entre ecrãs.
 
 import { openDB } from './db.js';
-import { loadPlan } from './workouts.js';
+import { loadPlan, saveWorkout } from './workouts.js';
 import { renderHome } from './home.js';
 import { renderChoose } from './choose-screen.js';
+import { renderPreview } from './preview-screen.js';
 import { openWorkout } from './workout-screen.js';
-import { renderData } from './data-screen.js';
+import { renderHistory } from './history-screen.js';
+import { openWorkoutDetail } from './history-detail.js';
+import { showToast, hideToast } from './toast.js';
 import { registerServiceWorker, applyUpdate } from './pwa.js';
 
 const statusEl = document.getElementById('status');
@@ -14,27 +17,31 @@ const tabbar = document.getElementById('tabbar');
 const screens = {
   home: document.getElementById('home'),
   choose: document.getElementById('choose'),
+  preview: document.getElementById('preview'),
   workout: document.getElementById('workout'),
   stats: document.getElementById('stats'),
-  data: document.getElementById('data'),
+  history: document.getElementById('history'),
+  detail: document.getElementById('detail'),
 };
 
 // Ecrãs que não são um separador: qual separador fica ativo neles.
-const parentTab = { choose: 'home' };
+const parentTab = { choose: 'home', preview: 'home', detail: 'history' };
 
-/**
- * Mostra um ecrã e esconde os outros.
- * A barra de separadores aparece em todos menos no ecrã de treino, que já
- * tem a sua própria navegação em baixo (Anterior / Saltar / Próximo).
- */
+// Ecrãs com a sua própria barra em baixo, onde a barra de separadores sai:
+// o treino (Anterior / Saltar / Próximo) e a pré-visualização (Começar treino).
+const withoutTabbar = ['workout', 'preview'];
+
+/** Mostra um ecrã e esconde os outros. */
 function showScreen(name) {
   currentScreen = name;
   for (const [key, el] of Object.entries(screens)) {
     el.hidden = key !== name;
   }
   refreshUpdateBanner();
+  // O "Treino apagado · Desfazer" só faz sentido no Histórico.
+  if (name !== 'history') hideToast();
 
-  const withTabbar = name !== 'workout';
+  const withTabbar = !withoutTabbar.includes(name);
   tabbar.hidden = !withTabbar;
   // Dá espaço em baixo para o conteúdo não ficar tapado pela barra.
   document.body.classList.toggle('with-tabbar', withTabbar);
@@ -64,6 +71,7 @@ document.getElementById('update-button').addEventListener('click', (event) => {
 });
 
 // ---------- Navegação ----------
+// Começar um treino: Início → Escolha → Pré-visualização → Treino.
 
 async function goHome() {
   await renderHome({ onStart: goChoose, onOpenWorkout: goWorkout });
@@ -72,8 +80,14 @@ async function goHome() {
 
 /** Página de escolha (Upper / Lower), aberta pelo botão "Começar treino". */
 async function goChoose() {
-  await renderChoose({ onStart: goWorkout, onBack: goHome });
+  await renderChoose({ onSelect: goPreview, onBack: goHome });
   showScreen('choose');
+}
+
+/** Pré-visualização de um tipo de treino, antes de o começar. */
+async function goPreview(type) {
+  await renderPreview(type, { onStart: goWorkout, onContinue: goWorkout, onBack: goChoose });
+  showScreen('preview');
 }
 
 async function goWorkout(workout) {
@@ -81,15 +95,36 @@ async function goWorkout(workout) {
   showScreen('workout');
 }
 
-async function goData() {
-  await renderData();
-  showScreen('data');
+async function goHistory() {
+  await renderHistory({ onOpen: goDetail });
+  showScreen('history');
+}
+
+async function goDetail(id) {
+  await openWorkoutDetail(id, { onBack: goHistory, onDeleted: workoutDeleted });
+  showScreen('detail');
+}
+
+/**
+ * Depois de apagar um treino: volta à lista e mostra "Desfazer" durante uns
+ * segundos. Desfazer grava outra vez o mesmo registo (mesmo id), por isso o
+ * treino volta tal e qual.
+ */
+async function workoutDeleted(workout) {
+  await goHistory();
+  showToast('Treino apagado', {
+    actionLabel: 'Desfazer',
+    onAction: async () => {
+      await saveWorkout(workout);
+      if (currentScreen === 'history') await goHistory();
+    },
+  });
 }
 
 const tabActions = {
   home: goHome,
   stats: () => showScreen('stats'),
-  data: goData,
+  history: goHistory,
 };
 
 tabbar.addEventListener('click', (event) => {

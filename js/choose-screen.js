@@ -12,7 +12,6 @@ import {
   findLastCompleted,
   findLastOfType,
   suggestType,
-  createWorkout,
 } from './workouts.js';
 import { formatRelativeDay, escapeHtml } from './format.js';
 
@@ -20,10 +19,10 @@ const section = document.getElementById('choose');
 
 /**
  * Desenha a página de escolha.
- * `onStart(workout)` abre o ecrã de treino com o treino acabado de criar.
+ * `onSelect(type)` abre a pré-visualização desse tipo de treino.
  * `onBack()` volta ao ecrã principal.
  */
-export async function renderChoose({ onStart, onBack }) {
+export async function renderChoose({ onSelect, onBack }) {
   const workouts = await getAllWorkouts();
   // "Sugerido" = o tipo oposto ao do último treino; sem treinos, nenhum.
   const suggested = findLastCompleted(workouts) ? suggestType(workouts) : null;
@@ -43,14 +42,9 @@ export async function renderChoose({ onStart, onBack }) {
 
   section.querySelector('#choose-back').addEventListener('click', onBack);
 
-  const buttons = section.querySelectorAll('.choice');
-  for (const button of buttons) {
-    button.addEventListener('click', async () => {
-      // Evita criar dois treinos com um duplo toque.
-      for (const b of buttons) b.disabled = true;
-      const workout = await createWorkout(button.dataset.type);
-      onStart(workout);
-    });
+  // Tocar num cartão só abre a pré-visualização; o treino começa lá.
+  for (const button of section.querySelectorAll('.card-button')) {
+    button.addEventListener('click', () => onSelect(button.dataset.type));
   }
 }
 
@@ -65,7 +59,7 @@ function choiceHtml(type, last, isSuggested, now) {
   const lastText = last ? `Última vez ${formatRelativeDay(last.startedAt, now)}` : 'Ainda não feito';
 
   return `
-    <button class="choice" data-type="${type}">
+    <button class="card-button" data-type="${type}">
       <span class="choice-head">
         <span class="choice-name">${TYPE_LABELS[type]}</span>
         ${isSuggested ? '<span class="tag tag-accent">Sugerido</span>' : ''}

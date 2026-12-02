@@ -34,13 +34,18 @@ export function exercisesFor(type) {
   return plan[type];
 }
 
-/** Nome de um exercício a partir do id (o próprio id, se já não estiver no plano). */
-export function exerciseName(id) {
+/** Exercício do plano (de qualquer tipo) a partir do id, ou null se já não estiver no plano. */
+export function findExercise(id) {
   for (const type of Object.keys(TYPE_LABELS)) {
     const exercise = exercisesFor(type).find((e) => e.id === id);
-    if (exercise) return exercise.name;
+    if (exercise) return exercise;
   }
-  return id;
+  return null;
+}
+
+/** Nome de um exercício a partir do id (o próprio id, se já não estiver no plano). */
+export function exerciseName(id) {
+  return findExercise(id)?.name ?? id;
 }
 
 // ---------- Consultas (funções puras sobre a lista de treinos) ----------
@@ -145,69 +150,7 @@ export function trainedDays(workouts) {
   return days;
 }
 
-/**
- * Recordes recentes: sessões em que o maior peso de um exercício passou o
- * maior peso de todas as sessões anteriores. A primeira sessão de cada
- * exercício não conta (é o ponto de partida, não um recorde).
- * Devolve os `limit` mais recentes, no máximo um por exercício, do mais
- * recente para o mais antigo: [{ exerciseId, kg, previousKg, date }].
- */
-export function recentRecords(workouts, limit = 3) {
-  const best = new Map(); // exerciseId -> maior peso até essa sessão
-  const records = [];
-
-  for (const w of workouts) {
-    if (w.endedAt === null) continue;
-    for (const entry of w.exercises) {
-      if (entry.sets.length === 0) continue;
-      const kg = Math.max(...entry.sets.map((s) => s.kg));
-      const previousKg = best.get(entry.id);
-      if (previousKg === undefined) {
-        best.set(entry.id, kg); // primeira vez: só fica como referência
-      } else if (kg > previousKg) {
-        records.push({ exerciseId: entry.id, kg, previousKg, date: w.startedAt });
-        best.set(entry.id, kg);
-      }
-    }
-  }
-
-  // Do fim para o início, saltando exercícios que já apareceram.
-  const recent = [];
-  const seen = new Set();
-  for (let i = records.length - 1; i >= 0 && recent.length < limit; i--) {
-    if (seen.has(records[i].exerciseId)) continue;
-    seen.add(records[i].exerciseId);
-    recent.push(records[i]);
-  }
-  return recent;
-}
-
-/**
- * "Previous": as séries da sessão mais recente em que este exercício foi
- * registado. `workouts` não deve incluir o treino em curso.
- * Devolve { date, sets } ou null se for a primeira vez.
- */
-export function findPrevious(workouts, exerciseId) {
-  for (let i = workouts.length - 1; i >= 0; i--) {
-    const entry = workouts[i].exercises.find((e) => e.id === exerciseId);
-    if (entry && entry.sets.length > 0) {
-      return { date: workouts[i].startedAt, sets: entry.sets };
-    }
-  }
-  return null;
-}
-
-/**
- * Dupla progressão: "sobe o peso" se na última sessão foram feitas todas as
- * séries do plano e todas chegaram a repMax.
- */
-export function shouldIncrease(previous, exercise) {
-  if (!previous) return false;
-  return (
-    previous.sets.length >= exercise.sets &&
-    previous.sets.every((s) => s.reps >= exercise.repMax)
-  );
-}
+// A sessão anterior, os recordes e as comparações estão em progress.js.
 
 /**
  * Valores que aparecem nas linhas de um exercício ao abri-lo.
@@ -241,10 +184,7 @@ export function initialRows(exercise, recorded, previous) {
  * Se nenhuma contar, o exercício sai do treino.
  */
 export function setExerciseSets(workout, exerciseId, rows) {
-  const sets = rows
-    .filter((r) => r.kg !== null && r.reps !== null && r.reps > 0)
-    .map((r) => ({ kg: r.kg, reps: r.reps }));
-
+  const sets = validSets(rows);
   const exercises = workout.exercises.filter((e) => e.id !== exerciseId);
   if (sets.length > 0) exercises.push({ id: exerciseId, sets });
 
@@ -252,6 +192,13 @@ export function setExerciseSets(workout, exerciseId, rows) {
   const order = exercisesFor(workout.type).map((e) => e.id);
   exercises.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   workout.exercises = exercises;
+}
+
+/** Das linhas { kg, reps } do ecrã, só as que contam: com peso e pelo menos 1 rep. */
+export function validSets(rows) {
+  return rows
+    .filter((r) => r.kg !== null && r.reps !== null && r.reps > 0)
+    .map((r) => ({ kg: r.kg, reps: r.reps }));
 }
 
 export function durationMs(workout) {
@@ -290,6 +237,14 @@ export async function finishWorkout(workout, abs) {
 export async function discardWorkout(workout) {
   await db.remove('workouts', workout.id);
   await db.remove('meta', 'activeExercise');
+}
+
+/**
+ * Apaga um treino terminado (no Histórico). Ao contrário de discardWorkout,
+ * não mexe na posição do treino em curso. Para desfazer: saveWorkout(workout).
+ */
+export function deleteWorkout(workout) {
+  return db.remove('workouts', workout.id);
 }
 
 /** Grava vários treinos de uma vez (mesmo id = substitui). */

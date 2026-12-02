@@ -1,0 +1,139 @@
+// Cálculos sobre os treinos guardados: sessão anterior, melhor série,
+// recordes, comparação entre séries e intervalo de reps.
+//
+// Só funções puras: recebem dados e devolvem resultados, sem tocar no DOM
+// nem na base de dados. Usadas no ecrã de treino, na pré-visualização, na
+// página inicial e no Histórico, e também vão servir às Estatísticas (v3).
+//
+// `workouts` é sempre a lista do mais antigo para o mais recente, como sai
+// de getAllWorkouts().
+
+// ---------- Sessão anterior ----------
+
+/**
+ * "Previous": as séries da sessão mais recente em que este exercício foi
+ * registado, antes da posição `before` da lista (por defeito, até ao fim).
+ * Devolve { date, sets } ou null se não houver.
+ */
+export function findPrevious(workouts, exerciseId, before = workouts.length) {
+  for (let i = before - 1; i >= 0; i--) {
+    const entry = workouts[i].exercises.find((e) => e.id === exerciseId);
+    if (entry && entry.sets.length > 0) {
+      return { date: workouts[i].startedAt, sets: entry.sets };
+    }
+  }
+  return null;
+}
+
+/**
+ * Dupla progressão: "sobe o peso" se na última sessão foram feitas todas as
+ * séries do plano e todas chegaram a repMax.
+ */
+export function shouldIncrease(previous, exercise) {
+  if (!previous) return false;
+  return (
+    previous.sets.length >= exercise.sets &&
+    previous.sets.every((s) => s.reps >= exercise.repMax)
+  );
+}
+
+// ---------- Séries ----------
+
+/** Melhor série: maior peso; em empate, mais reps. null se não houver séries. */
+export function bestSet(sets) {
+  if (sets.length === 0) return null;
+  return sets.reduce((best, s) =>
+    s.kg > best.kg || (s.kg === best.kg && s.reps > best.reps) ? s : best,
+  );
+}
+
+/**
+ * Compara uma série com a série correspondente da sessão anterior.
+ * Primeiro o peso, depois as reps (a mesma regra da "melhor série"):
+ * 24 kg × 6 depois de 22 kg × 8 conta como subida.
+ * Devolve 'up', 'down', 'same', ou null se não houver série anterior.
+ */
+export function compareSet(set, previousSet) {
+  if (!previousSet) return null;
+  if (set.kg !== previousSet.kg) return set.kg > previousSet.kg ? 'up' : 'down';
+  if (set.reps !== previousSet.reps) return set.reps > previousSet.reps ? 'up' : 'down';
+  return 'same';
+}
+
+/** Onde ficam as reps face ao intervalo do plano: 'below', 'within' ou 'above'. */
+export function repRange(reps, exercise) {
+  if (reps < exercise.repMin) return 'below';
+  if (reps > exercise.repMax) return 'above';
+  return 'within';
+}
+
+/**
+ * Quantas séries de um treino ficaram abaixo, dentro e acima do intervalo de
+ * reps. `getExercise(id)` devolve o exercício do plano (com repMin/repMax);
+ * exercícios que já não estejam no plano não entram na conta.
+ */
+export function repRangeSummary(workout, getExercise) {
+  const summary = { below: 0, within: 0, above: 0 };
+  for (const entry of workout.exercises) {
+    const exercise = getExercise(entry.id);
+    if (!exercise) continue;
+    for (const s of entry.sets) summary[repRange(s.reps, exercise)]++;
+  }
+  return summary;
+}
+
+/** Total de séries registadas num treino. */
+export function countSets(workout) {
+  return workout.exercises.reduce((total, e) => total + e.sets.length, 0);
+}
+
+// ---------- Recordes ----------
+
+/**
+ * Recordes de peso: treinos em que o maior peso de um exercício passou o
+ * maior peso de todas as sessões anteriores. A primeira sessão de cada
+ * exercício não conta (é o ponto de partida, não um recorde). Só contam
+ * treinos terminados.
+ * Devolve um Map: id do treino -> [{ exerciseId, kg, previousKg }], só com
+ * os treinos que bateram algum recorde.
+ */
+export function recordsByWorkout(workouts) {
+  const best = new Map(); // exerciseId -> maior peso até essa sessão
+  const byWorkout = new Map();
+
+  for (const w of workouts) {
+    if (w.endedAt === null) continue;
+    for (const entry of w.exercises) {
+      const top = bestSet(entry.sets);
+      if (!top) continue;
+      const previousKg = best.get(entry.id);
+      if (previousKg === undefined) {
+        best.set(entry.id, top.kg); // primeira vez: só fica como referência
+      } else if (top.kg > previousKg) {
+        if (!byWorkout.has(w.id)) byWorkout.set(w.id, []);
+        byWorkout.get(w.id).push({ exerciseId: entry.id, kg: top.kg, previousKg });
+        best.set(entry.id, top.kg);
+      }
+    }
+  }
+  return byWorkout;
+}
+
+/**
+ * Os `limit` recordes mais recentes, no máximo um por exercício, do mais
+ * recente para o mais antigo: [{ exerciseId, kg, previousKg, date }].
+ */
+export function recentRecords(workouts, limit = 3) {
+  const byWorkout = recordsByWorkout(workouts);
+  const recent = [];
+  const seen = new Set();
+
+  for (let i = workouts.length - 1; i >= 0 && recent.length < limit; i--) {
+    for (const record of byWorkout.get(workouts[i].id) ?? []) {
+      if (recent.length >= limit || seen.has(record.exerciseId)) continue;
+      seen.add(record.exerciseId);
+      recent.push({ ...record, date: workouts[i].startedAt });
+    }
+  }
+  return recent;
+}

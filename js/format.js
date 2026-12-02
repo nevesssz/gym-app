@@ -46,6 +46,13 @@ export function formatLongDate(date) {
   return longDateFormat.format(date);
 }
 
+const monthFormat = new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric' });
+
+/** Data -> "Dezembro de 2026" */
+export function formatMonth(date) {
+  return capitalize(monthFormat.format(date));
+}
+
 /** "2026-11-28T18:30:00.000Z" -> "18:30" */
 export function formatTime(iso) {
   return timeFormat.format(new Date(iso));
@@ -88,6 +95,16 @@ const kgFormat = new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 2 });
 /** 22.5 -> "22,5"; null -> "" */
 export function formatKg(kg) {
   return kg === null ? '' : kgFormat.format(kg);
+}
+
+/** { kg: 24, reps: 8 } -> "24 kg × 8" */
+export function formatSet(set) {
+  return `${formatKg(set.kg)} kg × ${set.reps}`;
+}
+
+/** Lista de séries -> "24 kg × 8 · 24 kg × 7" */
+export function formatSets(sets) {
+  return sets.map(formatSet).join(' · ');
 }
 
 /**

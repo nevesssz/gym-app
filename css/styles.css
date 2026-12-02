@@ -469,6 +469,25 @@ input:focus-visible {
   font-weight: var(--weight-bold);
 }
 
+/* ---------- Cartão tocável (escolha do treino, Histórico) ---------- */
+
+.card-button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-half);
+  min-height: var(--tap);
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  text-align: left;
+}
+
+.card-button:active {
+  background: var(--color-raised);
+}
+
 /* ---------- Página de escolha (Upper / Lower) ---------- */
 
 .choices {
@@ -477,25 +496,8 @@ input:focus-visible {
   gap: var(--space-1);
 }
 
-/* Cartão inteiro tocável. */
-.choice {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-half);
+.choices .card-button {
   padding: var(--space-3) var(--space-2);
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--color-surface);
-  text-align: left;
-}
-
-.choice:active {
-  background: var(--color-raised);
-}
-
-.choice:disabled {
-  cursor: default;
 }
 
 .choice-head {
@@ -507,6 +509,151 @@ input:focus-visible {
 
 .choice-name {
   font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+}
+
+/* ---------- Pré-visualização do treino ---------- */
+
+/* Ocupa o ecrã todo para o "Começar treino" ficar sempre em baixo
+   (como o ecrã de treino; aqui também não há barra de separadores). */
+#preview {
+  min-height: calc(100dvh - var(--page-top) - var(--space-2) - env(safe-area-inset-bottom));
+}
+
+.preview-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Número | nome e alvo | peso da última vez */
+.preview-item {
+  display: grid;
+  grid-template-columns: var(--space-3) minmax(0, 1fr) auto;
+  column-gap: var(--space-1);
+  align-items: baseline;
+}
+
+.preview-labels {
+  padding-bottom: var(--space-1);
+}
+
+.preview-kg {
+  font-weight: var(--weight-bold);
+  text-align: right;
+}
+
+.preview-item .increase {
+  text-align: right;
+}
+
+/* ---------- Histórico ---------- */
+
+.month-head {
+  margin-top: var(--space-2);
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Nome de um exercício dentro de um cartão. */
+.ex-title {
+  font-weight: var(--weight-bold);
+}
+
+/* Séries de um exercício: número | kg × reps | comparação */
+.set-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set-list li {
+  display: grid;
+  grid-template-columns: var(--space-3) minmax(0, 1fr) var(--space-3);
+  align-items: baseline;
+}
+
+.cmp {
+  color: var(--color-text-2);
+  font-weight: var(--weight-bold);
+  text-align: center;
+}
+
+.cmp-up {
+  color: var(--color-accent);
+}
+
+/* Editar séries: peso | reps | remover */
+.edit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--tap-min);
+  gap: var(--space-1);
+}
+
+.edit-labels {
+  text-align: center;
+}
+
+.edit-sets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.add-set {
+  align-self: flex-start;
+  margin-left: calc(-1 * var(--space-1));
+}
+
+.edit-bar {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: var(--space-1);
+}
+
+/* ---------- Aviso temporário ("Treino apagado · Desfazer") ---------- */
+
+/* Fica por cima da barra de separadores, sem animação. */
+.toast {
+  position: fixed;
+  left: var(--space-2);
+  right: var(--space-2);
+  bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-1));
+  z-index: 20;
+  max-width: calc(480px - 2 * var(--space-2));
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding: var(--space-half) var(--space-half) var(--space-half) var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-raised);
+}
+
+.toast[hidden] {
+  display: none;
+}
+
+.toast-action {
+  color: var(--color-accent);
   font-weight: var(--weight-bold);
 }
 
@@ -523,7 +670,7 @@ input:focus-visible {
   display: none;
 }
 
-/* ---------- Separador Dados ---------- */
+/* ---------- Botões empilhados (ex.: Exportar / Importar) ---------- */
 
 .actions {
   display: flex;
@@ -708,15 +855,26 @@ body.with-tabbar main {
   font-weight: var(--weight-regular);
 }
 
-.wk-nav {
+/* Barra fixa em baixo com a ação do ecrã (treino, pré-visualização,
+   edição). margin-top: auto empurra-a para o fundo quando o conteúdo é curto. */
+.bottom-bar {
   position: sticky;
   bottom: 0;
   margin-top: auto;
   display: grid;
-  grid-template-columns: 1fr 1fr 1.6fr;
-  gap: var(--space-1);
   padding: var(--space-2) 0 calc(var(--space-2) + env(safe-area-inset-bottom));
   background: var(--color-bg);
+}
+
+/* Variante para ecrãs com a barra de separadores: fica logo acima dela. */
+.bottom-bar-tabbar {
+  bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
+  padding-bottom: var(--space-2);
+}
+
+.wk-nav {
+  grid-template-columns: 1fr 1fr 1.6fr;
+  gap: var(--space-1);
 }
 
 .wk-nav .btn {

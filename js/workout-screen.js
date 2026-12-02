@@ -11,8 +11,6 @@ import {
   getPlan,
   exercisesFor,
   getAllWorkouts,
-  findPrevious,
-  shouldIncrease,
   initialRows,
   setExerciseSets,
   saveWorkout,
@@ -20,10 +18,12 @@ import {
   getActiveIndex,
   setActiveIndex,
 } from './workouts.js';
+import { findPrevious, shouldIncrease } from './progress.js';
 import {
   formatDuration,
   formatDate,
   formatKg,
+  formatSets,
   parseNumber,
   roundKg,
   escapeHtml,
@@ -67,7 +67,7 @@ export async function openWorkout(workout, { onExit }) {
       <span class="timer tabular" id="wk-timer" aria-label="Duração do treino">00:00</span>
     </header>
     <div class="wk-body" id="wk-body"></div>
-    <nav class="wk-nav">
+    <nav class="bottom-bar wk-nav">
       <button class="btn" id="wk-prev">Anterior</button>
       <button class="btn" id="wk-skip">Saltar</button>
       <button class="btn btn-primary" id="wk-next">Próximo</button>
@@ -163,11 +163,10 @@ function previousHtml(previous) {
   if (!previous) {
     return `<div class="card previous"><p class="caption">Primeira vez neste exercício</p></div>`;
   }
-  const sets = previous.sets.map((s) => `${formatKg(s.kg)} kg × ${s.reps}`).join(' · ');
   return `
     <div class="card previous">
       <p class="caption">Última vez · ${formatDate(previous.date)}</p>
-      <p class="previous-sets tabular">${sets}</p>
+      <p class="previous-sets tabular">${formatSets(previous.sets)}</p>
     </div>`;
 }
 

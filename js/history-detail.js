@@ -1,0 +1,326 @@
+// Detalhe de um treino do Histórico: as séries de cada exercício comparadas
+// com a sessão anterior, os recordes batidos e o resumo das reps.
+// Também se editam as séries e se apaga o treino (com "Desfazer").
+//
+// Os cálculos vêm de progress.js; aqui só se desenha.
+
+import {
+  TYPE_LABELS,
+  getPlan,
+  exercisesFor,
+  findExercise,
+  exerciseName,
+  getAllWorkouts,
+  saveWorkout,
+  deleteWorkout,
+  validSets,
+  durationMs,
+} from './workouts.js';
+import { findPrevious, compareSet, recordsByWorkout, repRangeSummary, countSets } from './progress.js';
+import {
+  formatLongDate,
+  formatDate,
+  formatTime,
+  formatMinutes,
+  formatKg,
+  formatSet,
+  formatSets,
+  capitalize,
+  parseNumber,
+  roundKg,
+  escapeHtml,
+} from './format.js';
+import { tell } from './dialog.js';
+
+const section = document.getElementById('detail');
+
+const plural = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
+
+// Setas da comparação com a sessão anterior. Só a subida usa a cor de
+// destaque (é progresso); descer e igual ficam em cinzento.
+const COMPARISON = {
+  up: '<span class="cmp cmp-up" role="img" aria-label="Melhor do que na sessão anterior">↑</span>',
+  down: '<span class="cmp" role="img" aria-label="Pior do que na sessão anterior">↓</span>',
+  same: '<span class="cmp" role="img" aria-label="Igual à sessão anterior">=</span>',
+};
+
+// Estado do ecrã: { id, editing, onBack, onDeleted }
+let state = null;
+
+/**
+ * Abre o detalhe do treino `id`.
+ * `onBack()` volta à lista; `onDeleted(workout)` é chamado depois de o
+ * treino ser apagado (quem chama mostra o "Desfazer").
+ */
+export async function openWorkoutDetail(id, { onBack, onDeleted }) {
+  state = { id, editing: false, onBack, onDeleted };
+  await render();
+}
+
+async function render() {
+  const workouts = await getAllWorkouts();
+  const index = workouts.findIndex((w) => w.id === state.id);
+
+  if (index === -1) {
+    // Ex.: apagado noutro separador do browser.
+    section.innerHTML = `
+      <header class="screen-head">
+        <button class="btn-ghost back" id="detail-back">‹ Histórico</button>
+      </header>
+      <div class="card"><p class="secondary">Este treino já não existe.</p></div>`;
+    section.querySelector('#detail-back').addEventListener('click', state.onBack);
+  } else if (state.editing) {
+    renderEdit(workouts[index]);
+  } else {
+    renderView(workouts, index);
+  }
+  window.scrollTo(0, 0);
+}
+
+function dateLine(workout) {
+  const date = capitalize(formatLongDate(new Date(workout.startedAt)));
+  return `${date} · <span class="tabular">${formatTime(workout.startedAt)}</span>`;
+}
+
+// ---------- Ver ----------
+
+function renderView(workouts, index) {
+  const workout = workouts[index];
+  const records = recordsByWorkout(workouts).get(workout.id) ?? [];
+  const totalSets = countSets(workout);
+  const reps = repRangeSummary(workout, findExercise);
+
+  const summary = [formatMinutes(durationMs(workout)), plural(totalSets, 'série', 'séries')];
+  if (records.length > 0) {
+    summary.push(`<span class="accent-text">${plural(records.length, 'recorde', 'recordes')}</span>`);
+  }
+
+  const repsLine =
+    totalSets > 0
+      ? `<p class="caption tabular">Reps: ${reps.below} abaixo · ${reps.within} dentro · ${reps.above} acima do intervalo</p>`
+      : '';
+  const absLine =
+    workout.type === 'lower' && workout.abs !== null
+      ? `<p class="caption">${escapeHtml(getPlan().lowerOptional?.name ?? 'Abdominais')}: ${workout.abs ? 'sim' : 'não'}</p>`
+      : '';
+
+  // A sessão anterior de cada exercício é a última ANTES deste treino (index).
+  const exercisesHtml =
+    workout.exercises.length > 0
+      ? workout.exercises
+          .map((entry) =>
+            exerciseHtml(
+              entry,
+              findPrevious(workouts, entry.id, index),
+              records.find((r) => r.exerciseId === entry.id),
+            ),
+          )
+          .join('')
+      : '<div class="card"><p class="secondary">Nenhuma série registada.</p></div>';
+
+  section.innerHTML = `
+    <header class="screen-head">
+      <button class="btn-ghost back" id="detail-back">‹ Histórico</button>
+      <h1 class="title">${TYPE_LABELS[workout.type]}</h1>
+      <p class="caption">${dateLine(workout)}</p>
+    </header>
+    <div class="card">
+      <p class="tabular">${summary.join(' · ')}</p>
+      ${repsLine}
+      ${absLine}
+    </div>
+    ${exercisesHtml}
+    <div class="actions">
+      <button class="btn" id="detail-edit">Editar séries</button>
+      <button class="btn" id="detail-delete">Apagar treino</button>
+    </div>
+  `;
+
+  section.querySelector('#detail-back').addEventListener('click', state.onBack);
+  section.querySelector('#detail-edit').addEventListener('click', () => {
+    state.editing = true;
+    render();
+  });
+  section.querySelector('#detail-delete').addEventListener('click', async (event) => {
+    // Apaga logo, sem pedir confirmação: o "Desfazer" (em app.js) repõe-no.
+    event.currentTarget.disabled = true;
+    try {
+      await deleteWorkout(workout);
+    } catch (error) {
+      console.error(error);
+      tell('Não foi possível apagar', error.message);
+      return;
+    }
+    state.onDeleted(workout);
+  });
+}
+
+function exerciseHtml(entry, previous, record) {
+  const exercise = findExercise(entry.id); // null se já não estiver no plano
+  const target = exercise ? `${exercise.sets} × ${exercise.repMin}–${exercise.repMax}` : '';
+  const previousText = previous
+    ? `Anterior (${formatDate(previous.date)}): ${formatSets(previous.sets)}`
+    : 'Primeira vez neste exercício';
+  const recordTag = record
+    ? `<span class="tag tag-accent">Recorde · +${formatKg(roundKg(record.kg - record.previousKg))} kg</span>`
+    : '';
+
+  // Série n comparada com a série n da sessão anterior.
+  const sets = entry.sets
+    .map((set, i) => {
+      const comparison = compareSet(set, previous?.sets[i]);
+      return `
+        <li>
+          <span class="caption tabular">${i + 1}</span>
+          <span class="tabular">${formatSet(set)}</span>
+          ${comparison ? COMPARISON[comparison] : '<span></span>'}
+        </li>`;
+    })
+    .join('');
+
+  return `
+    <div class="card">
+      <div class="card-head">
+        <h2 class="ex-title">${escapeHtml(exerciseName(entry.id))}</h2>
+        ${recordTag}
+      </div>
+      ${target ? `<p class="caption tabular">${target}</p>` : ''}
+      <p class="caption tabular">${previousText}</p>
+      <ul class="set-list">${sets}</ul>
+    </div>`;
+}
+
+// ---------- Editar ----------
+// Campos simples (sem − / +): não se está a meio do treino. Mostra todos os
+// exercícios do plano, mesmo os que não foram registados, para se poder
+// acrescentar um que ficou esquecido. Só grava ao carregar em "Guardar".
+
+function renderEdit(workout) {
+  const planIds = exercisesFor(workout.type).map((e) => e.id);
+  // Exercícios registados que já não estão no plano também aparecem.
+  const extraIds = workout.exercises.map((e) => e.id).filter((id) => !planIds.includes(id));
+  const blocks = [...planIds, ...extraIds]
+    .map((id) => editExerciseHtml(id, workout.exercises.find((e) => e.id === id)))
+    .join('');
+
+  section.innerHTML = `
+    <header class="screen-head">
+      <h1 class="title">Editar séries</h1>
+      <p class="caption">${TYPE_LABELS[workout.type]} · ${dateLine(workout)}</p>
+    </header>
+    <p class="caption">Séries sem peso ou sem reps não são guardadas.</p>
+    <div class="edit-form">${blocks}</div>
+    <nav class="bottom-bar bottom-bar-tabbar edit-bar">
+      <button class="btn" id="edit-cancel">Cancelar</button>
+      <button class="btn btn-primary" id="edit-save">Guardar</button>
+    </nav>
+  `;
+
+  const form = section.querySelector('.edit-form');
+  form.addEventListener('click', onEditClick);
+  form.addEventListener('focusin', (event) => {
+    if (event.target.classList.contains('num')) event.target.select();
+  });
+  form.addEventListener('keydown', (event) => {
+    // "Enter" / "OK" no teclado fecha o teclado.
+    if (event.key === 'Enter' && event.target.classList.contains('num')) event.target.blur();
+  });
+
+  section.querySelector('#edit-cancel').addEventListener('click', () => {
+    state.editing = false;
+    render();
+  });
+  section.querySelector('#edit-save').addEventListener('click', () => save(workout));
+}
+
+function editExerciseHtml(id, entry) {
+  const exercise = findExercise(id);
+  const target = exercise ? `${exercise.sets} × ${exercise.repMin}–${exercise.repMax}` : '';
+  const rows = (entry?.sets ?? []).map(editRowHtml).join('');
+
+  return `
+    <div class="card edit-exercise" data-exercise="${escapeHtml(id)}">
+      <div class="card-head">
+        <h2 class="ex-title">${escapeHtml(exerciseName(id))}</h2>
+        <span class="caption tabular">${target}</span>
+      </div>
+      <div class="edit-row edit-labels caption" aria-hidden="true">
+        <span>Peso (kg)</span><span>Reps</span><span></span>
+      </div>
+      <div class="edit-sets">${rows}</div>
+      <button class="btn-ghost add-set">+ Acrescentar série</button>
+    </div>`;
+}
+
+function editRowHtml(set = null) {
+  const kg = set ? formatKg(set.kg) : '';
+  const reps = set ? set.reps : '';
+  return `
+    <div class="edit-row">
+      <input class="num" data-field="kg" inputmode="decimal" autocomplete="off"
+             enterkeyhint="done" placeholder="kg" aria-label="Peso (kg)" value="${kg}">
+      <input class="num" data-field="reps" inputmode="numeric" autocomplete="off"
+             enterkeyhint="done" placeholder="reps" aria-label="Reps" value="${reps}">
+      <button class="step remove-set" aria-label="Remover série">×</button>
+    </div>`;
+}
+
+function onEditClick(event) {
+  const remove = event.target.closest('.remove-set');
+  if (remove) {
+    remove.closest('.edit-row').remove();
+    return;
+  }
+
+  const add = event.target.closest('.add-set');
+  if (add) {
+    // A série nova começa com o peso da última (é o mais comum); reps vazias.
+    const list = add.closest('.edit-exercise').querySelector('.edit-sets');
+    const lastKg = list.querySelector('.edit-row:last-child [data-field="kg"]')?.value ?? '';
+    list.insertAdjacentHTML('beforeend', editRowHtml());
+    const row = list.lastElementChild;
+    row.querySelector('[data-field="kg"]').value = lastKg;
+    row.querySelector(lastKg ? '[data-field="reps"]' : '[data-field="kg"]').focus();
+  }
+}
+
+async function save(workout) {
+  const exercises = [];
+
+  for (const block of section.querySelectorAll('.edit-exercise')) {
+    const rows = [];
+    for (const row of block.querySelectorAll('.edit-sets .edit-row')) {
+      const kgInput = row.querySelector('[data-field="kg"]');
+      const repsInput = row.querySelector('[data-field="reps"]');
+      const kg = parseNumber(kgInput.value);
+      const reps = parseNumber(repsInput.value);
+
+      // Texto que não é um número: avisa em vez de o ignorar em silêncio.
+      for (const [input, value] of [[kgInput, kg], [repsInput, reps]]) {
+        if (input.value.trim() !== '' && value === null) {
+          await tell('Valor inválido', `"${input.value}" não é um número.`);
+          input.focus();
+          return;
+        }
+      }
+      rows.push({
+        kg: kg === null ? null : roundKg(kg),
+        reps: reps === null ? null : Math.round(reps),
+      });
+    }
+
+    const sets = validSets(rows);
+    if (sets.length > 0) exercises.push({ id: block.dataset.exercise, sets });
+  }
+
+  workout.exercises = exercises;
+  try {
+    await saveWorkout(workout);
+  } catch (error) {
+    console.error(error);
+    tell('Não foi possível gravar', error.message);
+    return;
+  }
+  state.editing = false;
+  await render();
+}

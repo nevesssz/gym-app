@@ -9,12 +9,12 @@ import {
   findActiveWorkout,
   computeStreak,
   trainedDays,
-  recentRecords,
   exerciseName,
   startOfWeek,
   discardWorkout,
   durationMs,
 } from './workouts.js';
+import { recentRecords } from './progress.js';
 import {
   formatDate,
   formatLongDate,
@@ -55,7 +55,7 @@ export async function renderHome({ onStart, onOpenWorkout }) {
 
   section.innerHTML = `
     <header class="screen-head">
-      <h1 class="title brand">${LOGO_SVG}Delta</h1>
+      <h1 class="title brand">${LOGO_SVG}Delta Growth</h1>
       <p class="caption">${formatLongDate(now)}</p>
     </header>
     ${streakCardHtml(computeStreak(workouts, now))}
