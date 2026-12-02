@@ -3,6 +3,7 @@
 import { getAllWorkouts, importWorkouts } from './workouts.js';
 import { ask, tell } from './dialog.js';
 import { exportWorkouts, readBackupFile } from './backup.js';
+import { getAppVersion } from './pwa.js';
 
 const section = document.getElementById('data');
 
@@ -28,10 +29,17 @@ export async function renderData() {
       <button class="btn" id="import">Importar</button>
       <input type="file" id="import-file" accept=".json,application/json" hidden>
     </div>
+    <p class="caption" id="app-version"></p>
   `;
 
   setupExport();
   setupImport();
+
+  // Versão da app em uso, para confirmar que o iPhone já tem a última.
+  const version = await getAppVersion();
+  section.querySelector('#app-version').textContent = version
+    ? `Versão ${version} · funciona sem rede`
+    : 'Ainda sem cache offline';
 }
 
 function setupExport() {

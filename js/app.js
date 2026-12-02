@@ -5,8 +5,10 @@ import { loadPlan } from './workouts.js';
 import { renderHome } from './home.js';
 import { openWorkout } from './workout-screen.js';
 import { renderData } from './data-screen.js';
+import { registerServiceWorker, applyUpdate } from './pwa.js';
 
 const statusEl = document.getElementById('status');
+const updateBanner = document.getElementById('update-banner');
 const tabbar = document.getElementById('tabbar');
 const screens = {
   home: document.getElementById('home'),
@@ -21,9 +23,11 @@ const screens = {
  * tem a sua própria navegação em baixo (Anterior / Saltar / Próximo).
  */
 function showScreen(name) {
+  currentScreen = name;
   for (const [key, el] of Object.entries(screens)) {
     el.hidden = key !== name;
   }
+  refreshUpdateBanner();
 
   const withTabbar = name !== 'workout';
   tabbar.hidden = !withTabbar;
@@ -37,6 +41,23 @@ function showScreen(name) {
 
   window.scrollTo(0, 0);
 }
+
+// ---------- Versão nova da app ----------
+
+let currentScreen = null;
+let updateAvailable = false;
+
+/** O aviso aparece em todos os ecrãs menos no de treino. */
+function refreshUpdateBanner() {
+  updateBanner.hidden = !(updateAvailable && currentScreen !== 'workout');
+}
+
+document.getElementById('update-button').addEventListener('click', (event) => {
+  event.currentTarget.disabled = true;
+  applyUpdate(); // a página recarrega com a versão nova
+});
+
+// ---------- Navegação ----------
 
 async function goHome() {
   await renderHome({ onOpenWorkout: goWorkout });
@@ -79,6 +100,14 @@ async function start() {
   navigator.storage?.persist?.();
 
   await goHome();
+
+  // Cache offline e deteção de versões novas (ver js/pwa.js e sw.js).
+  registerServiceWorker({
+    onUpdateAvailable: () => {
+      updateAvailable = true;
+      refreshUpdateBanner();
+    },
+  });
 }
 
 start();

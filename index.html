@@ -24,6 +24,12 @@
   <main>
     <p id="status" class="status">A carregar…</p>
 
+    <!-- Aviso de versão nova (ver js/pwa.js). Não aparece durante o treino. -->
+    <div id="update-banner" class="card update-banner" hidden>
+      <p>Versão nova disponível</p>
+      <button class="btn" id="update-button">Atualizar</button>
+    </div>
+
     <!-- Ecrãs da app. O JavaScript mostra um e esconde os outros. -->
     <section id="home" class="screen" hidden></section>
     <section id="workout" class="screen" hidden></section>

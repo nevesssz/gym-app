@@ -289,6 +289,19 @@ input:focus-visible {
   background: var(--color-accent);
 }
 
+/* ---------- Aviso de versão nova ---------- */
+
+.update-banner {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+
+.update-banner[hidden] {
+  display: none;
+}
+
 /* ---------- Separador Dados ---------- */
 
 .actions {
