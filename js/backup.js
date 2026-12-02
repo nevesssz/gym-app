@@ -16,12 +16,12 @@ const FORMAT_VERSION = 1;
 export async function exportWorkouts() {
   const workouts = await getAllWorkouts();
   const data = {
-    app: 'gym-tracker',
+    app: 'gym-tracker', // identificador interno (nome antigo); não mudar
     version: FORMAT_VERSION,
     exportedAt: new Date().toISOString(),
     workouts,
   };
-  const fileName = `gym-tracker-${todayStamp()}.json`;
+  const fileName = `delta-${todayStamp()}.json`;
   const file = new File([JSON.stringify(data, null, 2)], fileName, { type: 'application/json' });
 
   // No telemóvel (ecrã tátil) abre a folha de Partilhar, onde se pode

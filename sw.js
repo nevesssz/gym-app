@@ -12,7 +12,9 @@
 // (incluindo plan.json), sobe-se CACHE_VERSION. É essa mudança neste
 // ficheiro que faz o browser instalar a versão nova.
 
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
+// O prefixo ficou com o nome antigo da app ("Gym Tracker"): mudá-lo deixaria
+// a cache v1 por apagar no iPhone.
 const CACHE_PREFIX = 'gym-tracker-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 
@@ -34,6 +36,11 @@ const APP_FILES = [
   'js/pwa.js',
   'js/workout-screen.js',
   'js/workouts.js',
+  'icons/apple-touch-icon.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  // As imagens de arranque (splash/) ficam de fora: são 11 e cada iPhone
+  // só usa uma.
 ];
 
 // Instalação: guarda todos os ficheiros na cache desta versão.

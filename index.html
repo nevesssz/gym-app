@@ -6,15 +6,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0e0e10">
-  <title>Gym Tracker</title>
+  <title>Delta</title>
 
-  <!-- PWA: o manifest descreve a app instalada (nome, cores, ecrã inteiro). -->
+  <!-- PWA: o manifest descreve a app instalada (nome, cores, ícones, ecrã inteiro). -->
   <link rel="manifest" href="manifest.webmanifest">
-  <!-- iOS: nome no ecrã principal e barra de estado transparente por cima do
-       fundo escuro (o conteúdo já respeita a margem segura do topo). -->
-  <meta name="apple-mobile-web-app-title" content="Gym Tracker">
+  <!-- iOS: nome e ícone no ecrã principal, e barra de estado transparente por
+       cima do fundo escuro (o conteúdo já respeita a margem segura do topo).
+       O iOS não usa os ícones do manifest; usa este (180 x 180, sem cantos
+       arredondados: é o iOS que os arredonda). -->
+  <meta name="apple-mobile-web-app-title" content="Delta">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+  <!-- iOS: imagem mostrada enquanto a app instalada abre (só a cor de fundo,
+       para não haver um clarão branco antes do splash). Tem de ter o tamanho
+       exato do ecrã, por isso há uma por iPhone. Geradas por tools/make-images.ps1. -->
+  <link rel="apple-touch-startup-image" href="splash/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)"><!-- SE (2.ª e 3.ª geração) -->
+  <link rel="apple-touch-startup-image" href="splash/splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)"><!-- 11, XR -->
+  <link rel="apple-touch-startup-image" href="splash/splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"><!-- 11 Pro, X, XS, 12 mini, 13 mini -->
+  <link rel="apple-touch-startup-image" href="splash/splash-1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"><!-- 11 Pro Max, XS Max -->
+  <link rel="apple-touch-startup-image" href="splash/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"><!-- 12, 12 Pro, 13, 13 Pro, 14, 16e -->
+  <link rel="apple-touch-startup-image" href="splash/splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"><!-- 12 Pro Max, 13 Pro Max, 14 Plus -->
+  <link rel="apple-touch-startup-image" href="splash/splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"><!-- 14 Pro, 15, 15 Pro, 16 -->
+  <link rel="apple-touch-startup-image" href="splash/splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"><!-- 14 Pro Max, 15 Plus, 15 Pro Max, 16 Plus -->
+  <link rel="apple-touch-startup-image" href="splash/splash-1206x2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"><!-- 16 Pro, 17, 17 Pro -->
+  <link rel="apple-touch-startup-image" href="splash/splash-1260x2736.png" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"><!-- Air -->
+  <link rel="apple-touch-startup-image" href="splash/splash-1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"><!-- 16 Pro Max, 17 Pro Max -->
   <!-- Caminhos relativos (sem "/" no início) para funcionar no GitHub Pages,
        onde a app fica numa subpasta (utilizador.github.io/repositorio/). -->
   <link rel="stylesheet" href="css/styles.css">
