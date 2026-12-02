@@ -1,0 +1,279 @@
+/* ---------- Cores e medidas ---------- */
+
+:root {
+  --bg: #121212;
+  --surface: #1e1e1e;
+  --surface-2: #2a2a2a;
+  --border: #3a3a3a;
+  --text: #f2f2f2;
+  --muted: #a3a3a3;
+
+  /* Ação principal: botão claro, bem visível no tema escuro. */
+  --primary: #f2f2f2;
+  --primary-text: #121212;
+
+  /* Cores dos tipos de treino (usadas também no calendário da v3). */
+  --upper: #3b82f6;
+  --upper-text: #ffffff;
+  --lower: #f59e0b;
+  --lower-text: #121212;
+
+  --success: #22c55e;
+  --danger: #f87171;
+
+  --radius: 12px;
+  --tap: 56px; /* altura dos botões (mínimo pedido: 48 px) */
+}
+
+/* ---------- Base ---------- */
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+main {
+  max-width: 480px;
+  margin: 0 auto;
+  /* Margens seguras do iPhone (notch em cima, barra em baixo). */
+  padding: calc(16px + env(safe-area-inset-top)) 16px
+    calc(16px + env(safe-area-inset-bottom));
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* O atributo hidden tem de ganhar ao display:flex acima. */
+.screen[hidden] {
+  display: none;
+}
+
+.status {
+  color: var(--muted);
+  text-align: center;
+  padding: 32px 0;
+}
+
+.status:empty {
+  display: none;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* ---------- Botões ---------- */
+
+button {
+  font: inherit;
+  color: inherit;
+  /* Evita o zoom por duplo toque no iOS ao carregar depressa em + / −. */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+
+.btn {
+  min-height: var(--tap);
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.btn:active {
+  background: var(--surface-2);
+}
+
+.btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+}
+
+.btn-primary:active {
+  background: #cfcfcf;
+}
+
+.btn-big {
+  min-height: 72px;
+  font-size: 1.25rem;
+}
+
+.btn-danger {
+  color: var(--danger);
+}
+
+.btn-link {
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--upper);
+  outline-offset: 2px;
+}
+
+/* ---------- Ecrã principal ---------- */
+
+.app-title {
+  font-size: 1.1rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+
+.card-title {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+/* Seletor Upper | Lower */
+.type-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.type-option {
+  min-height: 72px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 1.2rem;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.type-option small {
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.type-option[aria-pressed="true"][data-type="upper"] {
+  background: var(--upper);
+  border-color: var(--upper);
+  color: var(--upper-text);
+}
+
+.type-option[aria-pressed="true"][data-type="lower"] {
+  background: var(--lower);
+  border-color: var(--lower);
+  color: var(--lower-text);
+}
+
+/* Etiqueta pequena com o tipo de treino */
+.type-tag {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.type-tag.upper {
+  background: var(--upper);
+  color: var(--upper-text);
+}
+
+.type-tag.lower {
+  background: var(--lower);
+  color: var(--lower-text);
+}
+
+.section-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* ---------- Diálogo ---------- */
+
+dialog {
+  width: min(400px, calc(100vw - 32px));
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dialog-message {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.dialog-detail {
+  color: var(--muted);
+}
+
+.dialog-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
