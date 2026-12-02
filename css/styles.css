@@ -729,9 +729,13 @@ input:focus-visible {
   color: var(--color-accent);
 }
 
-/* Com a barra visível, o conteúdo ganha espaço em baixo para não ficar tapado. */
+/* Com a barra visível, o conteúdo ganha espaço em baixo para não ficar tapado:
+   a altura da barra e só mais 8 px. Este espaço conta para a altura da página
+   mesmo quando não há nada para ver lá em baixo; com 24 px, a página inicial
+   ganhava uns píxeis de scroll num iPhone 15/16 apesar de o último cartão
+   já estar todo à vista acima da barra. */
 body.with-tabbar main {
-  padding-bottom: calc(var(--tabbar-height) + var(--space-3) + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--tabbar-height) + var(--space-1) + env(safe-area-inset-bottom));
 }
 
 /* ---------- Ecrã de treino ---------- */
