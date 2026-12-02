@@ -21,6 +21,23 @@ Estou a usar este projeto para aprender. No fim de cada tarefa, explica em pouca
 - Alvos de toque grandes (mínimo 48 px); vai ser usado com as mãos suadas.
 - Uma ação principal por ecrã, bem visível.
 
+### Design system
+
+Tudo está definido em variáveis no topo de `css/styles.css`. **Não usar cores, espaços, raios ou tamanhos de letra soltos**: se faltar um valor, acrescenta-se uma variável.
+
+- **Cores:** tons de cinzento para superfícies e texto, e **uma única cor de destaque**.
+  - `--color-bg` `#0e0e10` (fundo), `--color-surface` `#18181b` (cartões, barra, diálogos), `--color-raised` `#232327` (botões secundários, trilhos, − / +), `--color-line` `#303036` (linhas), `--color-text-2` `#8b8b94` (texto secundário), `--color-text` `#f4f4f5` (texto).
+  - `--color-accent` `#a3e635` (lima), com texto `--color-on-accent` por cima. Só para a ação principal, a seleção, o separador ativo, o "sobe o peso", o progresso e o foco.
+  - Sem cores de estado (vermelho, verde, etc.). Ações destrutivas usam botão secundário e pedem confirmação.
+  - Cores de dados: Upper = `--color-upper` (o destaque), Lower = `--color-lower` `#d4d4d8` (para o calendário da v3).
+- **Espaçamento:** escala de 8 px, `--space-1` a `--space-6` (8, 16, 24, 32, 48, 64). `--space-half` (4 px) só dentro de controlos compactos (ex.: − valor +).
+- **Cantos:** um único raio, `--radius` (12 px), em tudo.
+- **Profundidade:** sem sombras. A separação faz-se com os tons de cinzento; linhas de 1 px só em campos de texto, no topo da barra de separadores e nos diálogos.
+- **Tipografia:** fonte do sistema (`--font`). Tamanhos `--text-xs` a `--text-xl` (13, 15, 17, 22, 28 px); pesos 400 e 600. Números com `tabular-nums` (classe `.tabular`). Campos de texto com pelo menos 16 px (o iOS faz zoom abaixo disso).
+- **Toque:** alvos com `--tap-min` (48 px) no mínimo; botões normais com `--tap` (56 px).
+- **Componentes:** `.btn` (secundário), `.btn-primary` (no máximo um por ecrã), `.btn-ghost`, `.card`, `.tag`, `.segmented` / `.segment`, `.caption`, `.title`.
+- **Navegação:** barra de separadores fixa em baixo (Treino, Estatísticas, Dados), que respeita a margem segura do iPhone. Fica escondida no ecrã de treino, que tem a sua própria navegação em baixo.
+
 ## Plano de treino
 
 O plano está em `plan.json` (fonte de verdade; não o dupliques no código). Split upper/lower, 4 treinos por semana.
@@ -58,6 +75,7 @@ Cada treino é um registo independente (preparado para mais tarde ser um ficheir
 - Botão grande "Começar treino" e escolha entre Upper e Lower.
 - Sugere o tipo oposto ao do último treino concluído, mas deixa escolher qualquer um.
 - Se houver um treino por terminar, oferece "Continuar treino".
+- Cartões "Último treino" (tipo, data, duração) e "Esta semana" (treinos terminados de segunda a domingo, face ao objetivo de 4).
 
 ### Ecrã de treino
 - Cronómetro do treino no topo. **Calculado a partir de `startedAt`** (o iOS suspende a app com o ecrã bloqueado; não usar um contador incremental).
