@@ -19,8 +19,87 @@
        onde a app fica numa subpasta (utilizador.github.io/repositorio/). -->
   <link rel="stylesheet" href="css/styles.css">
   <script type="module" src="js/app.js"></script>
+
+  <!-- Splash de arranque: cada traço do logo desenha-se do maior para o menor.
+       pathLength="1" faz cada traço medir 1, por isso dasharray 1 + dashoffset 1
+       esconde-o todo, e animar o dashoffset até 0 "desenha" a linha. -->
+  <style>
+    .splash {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--color-bg);
+      color: var(--color-accent);
+      cursor: pointer; /* o iOS só envia "click" a elementos com cursor de clique */
+      transition: opacity 200ms ease-out;
+    }
+    .splash svg {
+      width: calc(2 * var(--space-6));
+      height: calc(2 * var(--space-6));
+    }
+    .splash path {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      animation: splash-draw 450ms ease-out forwards;
+    }
+    .splash path:nth-child(2) { animation-delay: 120ms; }
+    .splash path:nth-child(3) { animation-delay: 240ms; }
+    .splash.is-hiding { opacity: 0; }
+    @keyframes splash-draw {
+      to { stroke-dashoffset: 0; }
+    }
+    /* Sem animações para quem as desativou no sistema. */
+    @media (prefers-reduced-motion: reduce) {
+      .splash { display: none; }
+    }
+  </style>
 </head>
 <body>
+  <div id="splash" class="splash" aria-hidden="true">
+    <!-- Traços de logo.svg -->
+    <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3.5"
+         stroke-linejoin="round" stroke-linecap="round">
+      <path pathLength="1" d="M26 79 L84 79 L50 16 L16 79"/>
+      <path pathLength="1" d="M35 72 L73 72 L50 30 L27 72"/>
+      <path pathLength="1" d="M45 65 L62 65 L50 44 L38 65"/>
+    </svg>
+  </div>
+  <script>
+    // Script normal (não módulo): corre já, antes do resto da app.
+    (() => {
+      const splash = document.getElementById('splash');
+      const lastPath = splash.querySelector('path:last-child');
+      let hiding = false;
+
+      const remove = () => splash.remove();
+
+      // Desvanece e depois tira o overlay da página.
+      const fadeOut = () => {
+        if (hiding) return;
+        hiding = true;
+        splash.addEventListener('transitionend', remove, { once: true });
+        splash.classList.add('is-hiding');
+        setTimeout(remove, 400); // caso o transitionend não chegue
+      };
+
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        remove();
+        return;
+      }
+
+      // Quando o último traço (o mais pequeno) acaba de se desenhar.
+      lastPath.addEventListener('animationend', fadeOut, { once: true });
+      // Tocar salta a animação. É "click" (e não "pointerdown") para o toque
+      // não passar para o botão que está por baixo.
+      splash.addEventListener('click', remove, { once: true });
+      // Segurança: se a animação nunca terminar, sai na mesma.
+      setTimeout(fadeOut, 2000);
+    })();
+  </script>
+
   <main>
     <p id="status" class="status">A carregar…</p>
 
