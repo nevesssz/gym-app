@@ -35,7 +35,7 @@ export function ask(message, buttons, detail = '') {
     const button = document.createElement('button');
     button.value = b.value;
     button.textContent = b.label;
-    button.className = 'btn' + (b.primary ? ' btn-primary' : '') + (b.danger ? ' btn-danger' : '');
+    button.className = b.primary ? 'btn btn-primary' : 'btn';
     actions.append(button);
   }
   form.append(actions);

@@ -5,6 +5,9 @@ import * as db from './db.js';
 
 export const TYPE_LABELS = { upper: 'Upper', lower: 'Lower' };
 
+/** Objetivo semanal de treinos (ver CLAUDE.md: 4 por semana). */
+export const WEEKLY_GOAL = 4;
+
 // ---------- Plano ----------
 
 let plan = null;
@@ -53,6 +56,20 @@ export function suggestType(workouts) {
   const last = findLastCompleted(workouts);
   if (!last) return 'upper';
   return last.type === 'upper' ? 'lower' : 'upper';
+}
+
+/** Segunda-feira às 00:00 (hora local) da semana de `date`. */
+export function startOfWeek(date = new Date()) {
+  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const daysSinceMonday = (monday.getDay() + 6) % 7; // getDay(): 0 = domingo
+  monday.setDate(monday.getDate() - daysSinceMonday);
+  return monday;
+}
+
+/** Número de treinos terminados desde segunda-feira desta semana. */
+export function countThisWeek(workouts, now = new Date()) {
+  const start = startOfWeek(now);
+  return workouts.filter((w) => w.endedAt !== null && new Date(w.startedAt) >= start).length;
 }
 
 /**

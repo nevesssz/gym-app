@@ -35,6 +35,17 @@ export function formatDate(iso) {
   return dateFormat.format(new Date(iso));
 }
 
+const longDateFormat = new Intl.DateTimeFormat('pt-PT', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+
+/** Data -> "quarta-feira, 2 de dezembro" */
+export function formatLongDate(date) {
+  return longDateFormat.format(date);
+}
+
 /** "2026-11-28T18:30:00.000Z" -> "18:30" */
 export function formatTime(iso) {
   return timeFormat.format(new Date(iso));

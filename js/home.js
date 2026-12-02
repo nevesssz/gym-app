@@ -2,16 +2,18 @@
 
 import {
   TYPE_LABELS,
+  WEEKLY_GOAL,
   getAllWorkouts,
   findActiveWorkout,
   findLastCompleted,
   suggestType,
+  countThisWeek,
   createWorkout,
   discardWorkout,
   durationMs,
   importWorkouts,
 } from './workouts.js';
-import { formatDate, formatTime, formatMinutes } from './format.js';
+import { formatDate, formatLongDate, formatTime, formatMinutes } from './format.js';
 import { ask, tell } from './dialog.js';
 import { exportWorkouts, readBackupFile } from './backup.js';
 
@@ -27,9 +29,15 @@ export async function renderHome({ onOpenWorkout }) {
   const last = findLastCompleted(workouts);
 
   section.innerHTML = `
-    <h1 class="app-title">Gym Tracker</h1>
-    ${active ? activeCardHtml(active) : startCardHtml(suggestType(workouts))}
-    ${last ? lastWorkoutHtml(last) : ''}
+    <header class="screen-head">
+      <p class="caption">${formatLongDate(new Date())}</p>
+      <h1 class="title">Treino</h1>
+    </header>
+    ${active ? activeHtml(active) : startHtml(suggestType(workouts), last)}
+    <div class="cards-2">
+      ${lastWorkoutCardHtml(last)}
+      ${weekCardHtml(countThisWeek(workouts))}
+    </div>
     ${backupHtml()}
   `;
 
@@ -41,7 +49,7 @@ export async function renderHome({ onOpenWorkout }) {
       const answer = await ask(
         'Descartar o treino em curso?',
         [
-          { label: 'Descartar', value: 'discard', danger: true },
+          { label: 'Descartar', value: 'discard' },
           { label: 'Cancelar', value: '' },
         ],
         'As séries registadas neste treino são apagadas.',
@@ -52,70 +60,100 @@ export async function renderHome({ onOpenWorkout }) {
       }
     });
   } else {
-    setupStartCard(onOpenWorkout);
+    setupStart(onOpenWorkout);
   }
 }
 
-function typeTag(type) {
-  return `<span class="type-tag ${type}">${TYPE_LABELS[type]}</span>`;
-}
+// ---------- Começar treino ----------
 
-function startCardHtml(suggested) {
-  // Um botão por tipo; o sugerido já vem escolhido.
-  const option = (type) => `
-    <button class="type-option" data-type="${type}" aria-pressed="${type === suggested}">
+function startHtml(suggested, last) {
+  // Controlo segmentado: um botão por tipo; o sugerido já vem escolhido.
+  const segment = (type) => `
+    <button class="segment" data-type="${type}" aria-pressed="${type === suggested}">
       ${TYPE_LABELS[type]}
-      ${type === suggested ? '<small>sugerido</small>' : ''}
     </button>`;
 
+  const hint = last
+    ? `Sugerido: ${TYPE_LABELS[suggested]} (o último foi ${TYPE_LABELS[last.type]})`
+    : `Sugerido: ${TYPE_LABELS[suggested]}`;
+
   return `
-    <div class="card">
-      <h2 class="card-title">Novo treino</h2>
-      <div class="type-picker" role="group" aria-label="Tipo de treino">
-        ${option('upper')}
-        ${option('lower')}
+    <div class="start">
+      <div class="segmented" role="group" aria-label="Tipo de treino">
+        ${segment('upper')}
+        ${segment('lower')}
       </div>
-      <button class="btn btn-primary btn-big" id="start">Começar treino</button>
+      <p class="caption">${hint}</p>
+      <button class="btn btn-primary" id="start">Começar treino</button>
     </div>`;
 }
 
-function setupStartCard(onOpenWorkout) {
-  const options = section.querySelectorAll('.type-option');
-  for (const option of options) {
-    option.addEventListener('click', () => {
-      for (const o of options) o.setAttribute('aria-pressed', String(o === option));
+function setupStart(onOpenWorkout) {
+  const segments = section.querySelectorAll('.segment');
+  for (const segment of segments) {
+    segment.addEventListener('click', () => {
+      for (const s of segments) s.setAttribute('aria-pressed', String(s === segment));
     });
   }
 
   const startButton = section.querySelector('#start');
   startButton.addEventListener('click', async () => {
     startButton.disabled = true; // evita criar dois treinos com um duplo toque
-    const selected = section.querySelector('.type-option[aria-pressed="true"]');
+    const selected = section.querySelector('.segment[aria-pressed="true"]');
     const workout = await createWorkout(selected.dataset.type);
     onOpenWorkout(workout);
   });
 }
 
-function activeCardHtml(workout) {
+// ---------- Treino por terminar ----------
+
+function activeHtml(workout) {
   return `
     <div class="card">
-      <h2 class="card-title">Treino por terminar</h2>
+      <p class="caption">Treino por terminar</p>
       <p>
-        ${typeTag(workout.type)}
-        começou ${formatDate(workout.startedAt)} às ${formatTime(workout.startedAt)}
-        <span class="muted">(há ${formatMinutes(durationMs(workout))})</span>
+        <span class="tag">${TYPE_LABELS[workout.type]}</span>
+        começou ${formatDate(workout.startedAt)} às
+        <span class="tabular">${formatTime(workout.startedAt)}</span>
       </p>
-      <button class="btn btn-primary btn-big" id="continue">Continuar treino</button>
-      <button class="btn btn-danger" id="discard">Descartar treino</button>
+      <p class="caption tabular">Há ${formatMinutes(durationMs(workout))}</p>
+      <button class="btn btn-primary" id="continue">Continuar treino</button>
+      <button class="btn" id="discard">Descartar treino</button>
     </div>`;
 }
 
-function lastWorkoutHtml(workout) {
+// ---------- Cartões ----------
+
+function lastWorkoutCardHtml(last) {
+  if (!last) {
+    return `
+      <div class="card">
+        <p class="caption">Último treino</p>
+        <p class="secondary">Ainda nenhum</p>
+      </div>`;
+  }
   return `
-    <p class="muted">
-      Último treino: ${typeTag(workout.type)}
-      ${formatDate(workout.startedAt)} · ${formatMinutes(durationMs(workout))}
-    </p>`;
+    <div class="card">
+      <p class="caption">Último treino</p>
+      <p class="stat-value">${TYPE_LABELS[last.type]}</p>
+      <p class="caption tabular">${formatDate(last.startedAt)}<br>${formatMinutes(durationMs(last))}</p>
+    </div>`;
+}
+
+function weekCardHtml(count) {
+  // Um segmento por treino do objetivo; os feitos ficam na cor de destaque.
+  let segments = '';
+  for (let i = 0; i < WEEKLY_GOAL; i++) {
+    segments += `<span class="${i < count ? 'done' : ''}"></span>`;
+  }
+  return `
+    <div class="card">
+      <p class="caption">Esta semana</p>
+      <p class="stat-value tabular" aria-label="${count} de ${WEEKLY_GOAL} treinos">
+        ${count}<small>/${WEEKLY_GOAL}</small>
+      </p>
+      <div class="week-bar" aria-hidden="true">${segments}</div>
+    </div>`;
 }
 
 // ---------- Cópia de segurança ----------

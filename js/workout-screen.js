@@ -62,9 +62,9 @@ export async function openWorkout(workout, { onExit }) {
 
   section.innerHTML = `
     <header class="wk-header">
-      <button class="btn-link" id="wk-home">‹ Início</button>
-      <span class="type-tag ${workout.type}">${TYPE_LABELS[workout.type]}</span>
-      <span class="timer" id="wk-timer" aria-label="Duração do treino">00:00</span>
+      <button class="btn-ghost" id="wk-home">‹ Sair</button>
+      <span class="tag tabular" id="wk-progress"></span>
+      <span class="timer tabular" id="wk-timer" aria-label="Duração do treino">00:00</span>
     </header>
     <div class="wk-body" id="wk-body"></div>
     <nav class="wk-nav">
@@ -129,16 +129,18 @@ function renderExercise() {
   state.rows = initialRows(exercise, recorded, previous);
 
   const body = section.querySelector('#wk-body');
+  const increase = shouldIncrease(previous, exercise)
+    ? ' · <span class="increase">↑ Sobe o peso</span>'
+    : '';
+
   body.innerHTML = `
-    <p class="muted">Exercício ${state.index + 1} de ${state.exercises.length}</p>
-    <h2 class="ex-name">${escapeHtml(exercise.name)}</h2>
-    <div class="ex-meta">
-      <span class="target">${exercise.sets} × ${exercise.repMin}–${exercise.repMax}</span>
-      ${shouldIncrease(previous, exercise) ? '<span class="badge-up">Sobe o peso</span>' : ''}
+    <div class="ex-head">
+      <h2 class="title">${escapeHtml(exercise.name)}</h2>
+      <p class="target tabular">${exercise.sets} × ${exercise.repMin}–${exercise.repMax}${increase}</p>
     </div>
     ${previousHtml(previous)}
     <div class="sets">
-      <div class="set-fields sets-head">
+      <div class="set-fields sets-head caption">
         <span>Peso (kg)</span>
         <span>Reps</span>
       </div>
@@ -146,6 +148,10 @@ function renderExercise() {
     </div>
   `;
   refreshInputs();
+
+  // Etiqueta "Upper · 3/8" no topo
+  section.querySelector('#wk-progress').textContent =
+    `${TYPE_LABELS[state.workout.type]} · ${state.index + 1}/${state.exercises.length}`;
 
   // Botões de navegação
   section.querySelector('#wk-prev').disabled = state.index === 0;
@@ -155,13 +161,13 @@ function renderExercise() {
 
 function previousHtml(previous) {
   if (!previous) {
-    return `<div class="previous"><span class="muted">Primeira vez neste exercício</span></div>`;
+    return `<div class="card previous"><p class="caption">Primeira vez neste exercício</p></div>`;
   }
   const sets = previous.sets.map((s) => `${formatKg(s.kg)} kg × ${s.reps}`).join(' · ');
   return `
-    <div class="previous">
-      <span class="muted">Última vez · ${formatDate(previous.date)}</span>
-      <span class="previous-sets">${sets}</span>
+    <div class="card previous">
+      <p class="caption">Última vez · ${formatDate(previous.date)}</p>
+      <p class="previous-sets tabular">${sets}</p>
     </div>`;
 }
 
@@ -169,7 +175,7 @@ function setRowHtml(i) {
   const n = i + 1;
   return `
     <div class="set-row">
-      <span class="set-label">Série ${n}</span>
+      <span class="set-label caption">Série ${n}</span>
       <div class="set-fields">
         <div class="stepper">
           <button class="step" data-set="${i}" data-field="kg" data-delta="-1" aria-label="Menos peso, série ${n}">−</button>
