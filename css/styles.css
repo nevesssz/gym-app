@@ -79,6 +79,39 @@ main {
     calc(var(--space-2) + env(safe-area-inset-bottom));
 }
 
+/* ---------- Margens seguras na app instalada (iPhone) ---------- */
+
+/* A barra de estado é transparente (black-translucent) e a página desenha-se
+   por baixo dela. Esta faixa fixa, sólida e da largura toda ocupa essa zona:
+   - o conteúdo que sobe com o scroll passa por baixo dela, em vez de aparecer
+     atrás da hora e da bateria;
+   - o iOS 26 escurece/desfoca o topo das apps instaladas, mas quando encontra
+     um elemento fixo e opaco junto à borda usa a cor dele em vez do efeito.
+   No PC e no Safari a margem é 0, por isso a faixa não ocupa espaço. Não
+   pôr no topo nada transparente nem com backdrop-filter. */
+.status-bar-bg {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10; /* por cima do conteúdo; o splash (100) e os diálogos ficam por cima dela */
+  height: env(safe-area-inset-top);
+  background: var(--color-bg);
+}
+
+/* iOS 26, app instalada: com a barra de estado transparente, o WebKit dá à
+   página um ecrã mais curto (falta-lhe a margem de cima) sempre que o
+   conteúdo é mais baixo do que o ecrã. A barra de separadores (bottom: 0)
+   ficava acima do fundo, com uma faixa do fundo da página por baixo.
+   Com a página pelo menos da altura do ecrã, o iOS dá-lhe o ecrã inteiro.
+   O min() impede que a página fique mais alta do que o ecrã (e ganhe scroll)
+   quando o iOS já dá o ecrã inteiro. */
+@media (display-mode: standalone) {
+  html {
+    min-height: min(100lvh, calc(100% + env(safe-area-inset-top)));
+  }
+}
+
 h1,
 h2,
 p {

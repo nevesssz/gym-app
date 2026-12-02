@@ -121,6 +121,7 @@ Trabalha uma fase de cada vez; não avances sem eu pedir.
 - Em `localhost` o service worker não é registado (para não servir ficheiros antigos durante o desenvolvimento); para o testar, abrir com `?sw` no endereço.
 - `manifest.webmanifest` usa caminhos relativos (`"./"`) para funcionar em `/gym-app/` no GitHub Pages e em `/` no PC.
 - No iOS, a app instalada no ecrã principal tem armazenamento separado do Safari: os dados passam de um para o outro com Exportar / Importar.
+- Margens seguras na app instalada (barra de estado `black-translucent`): o conteúdo usa `env(safe-area-inset-*)` e a faixa fixa `.status-bar-bg` dá um fundo sólido à zona da barra de estado. **Nada transparente nem com `backdrop-filter` no topo** (o iOS 26 escurece o topo das apps instaladas). Em `display-mode: standalone`, o `html` tem `min-height` com `100lvh` por causa de um bug do iOS 26 que encurta o ecrã e deixa a barra de separadores acima do fundo; não o tirar. Usar `dvh` (nunca `vh`) para alturas do ecrã.
 
 ## Identidade visual
 

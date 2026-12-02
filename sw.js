@@ -12,7 +12,7 @@
 // (incluindo plan.json), sobe-se CACHE_VERSION. É essa mudança neste
 // ficheiro que faz o browser instalar a versão nova.
 
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 // O prefixo ficou com o nome antigo da app ("Gym Tracker"): mudá-lo deixaria
 // a cache v1 por apagar no iPhone.
 const CACHE_PREFIX = 'gym-tracker-';
