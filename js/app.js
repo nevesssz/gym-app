@@ -3,6 +3,7 @@
 import { openDB } from './db.js';
 import { loadPlan } from './workouts.js';
 import { renderHome } from './home.js';
+import { openWorkout } from './workout-screen.js';
 
 const statusEl = document.getElementById('status');
 const screens = {
@@ -23,8 +24,8 @@ async function goHome() {
   showScreen('home');
 }
 
-function goWorkout(workout) {
-  // O ecrã de treino é ligado aqui no próximo passo.
+async function goWorkout(workout) {
+  await openWorkout(workout, { onExit: goHome });
   showScreen('workout');
 }
 
