@@ -11,11 +11,9 @@ import {
   createWorkout,
   discardWorkout,
   durationMs,
-  importWorkouts,
 } from './workouts.js';
 import { formatDate, formatLongDate, formatTime, formatMinutes } from './format.js';
-import { ask, tell } from './dialog.js';
-import { exportWorkouts, readBackupFile } from './backup.js';
+import { ask } from './dialog.js';
 
 const section = document.getElementById('home');
 
@@ -38,10 +36,7 @@ export async function renderHome({ onOpenWorkout }) {
       ${lastWorkoutCardHtml(last)}
       ${weekCardHtml(countThisWeek(workouts))}
     </div>
-    ${backupHtml()}
   `;
-
-  setupBackup(() => renderHome({ onOpenWorkout }));
 
   if (active) {
     section.querySelector('#continue').addEventListener('click', () => onOpenWorkout(active));
@@ -154,74 +149,4 @@ function weekCardHtml(count) {
       </p>
       <div class="week-bar" aria-hidden="true">${segments}</div>
     </div>`;
-}
-
-// ---------- Cópia de segurança ----------
-
-const plural = (n) => (n === 1 ? '1 treino' : `${n} treinos`);
-
-function backupHtml() {
-  return `
-    <div class="backup">
-      <h2 class="section-title">Cópia de segurança</h2>
-      <div class="row-2">
-        <button class="btn" id="export">Exportar</button>
-        <button class="btn" id="import">Importar</button>
-      </div>
-      <input type="file" id="import-file" accept=".json,application/json" hidden>
-    </div>`;
-}
-
-function setupBackup(rerender) {
-  section.querySelector('#export').addEventListener('click', async () => {
-    try {
-      const count = await exportWorkouts();
-      if (count === 0) tell('Ainda não há treinos.', 'O ficheiro foi criado, mas está vazio.');
-    } catch (error) {
-      console.error(error);
-      tell('Não foi possível exportar', error.message);
-    }
-  });
-
-  // O botão "Importar" abre o seletor de ficheiros (o <input> está escondido).
-  const fileInput = section.querySelector('#import-file');
-  section.querySelector('#import').addEventListener('click', () => fileInput.click());
-
-  fileInput.addEventListener('change', async () => {
-    const file = fileInput.files[0];
-    fileInput.value = ''; // permite escolher o mesmo ficheiro outra vez
-    if (!file) return;
-
-    let workouts;
-    try {
-      workouts = await readBackupFile(file);
-    } catch (error) {
-      tell('Ficheiro inválido', error.message);
-      return;
-    }
-    if (workouts.length === 0) {
-      tell('O ficheiro não tem treinos.');
-      return;
-    }
-
-    const answer = await ask(
-      `Importar ${plural(workouts.length)}?`,
-      [
-        { label: 'Importar', value: 'import', primary: true },
-        { label: 'Cancelar', value: '' },
-      ],
-      'Os treinos com a mesma data de início são substituídos pelos do ficheiro. Os outros ficam como estão.',
-    );
-    if (answer !== 'import') return;
-
-    try {
-      await importWorkouts(workouts);
-    } catch (error) {
-      console.error(error);
-      tell('Não foi possível importar', error.message);
-      return;
-    }
-    await tell(`${plural(workouts.length)} importado${workouts.length === 1 ? '' : 's'}.`);
-    rerender();
-  });
 }

@@ -289,6 +289,70 @@ input:focus-visible {
   background: var(--color-accent);
 }
 
+/* ---------- Separador Dados ---------- */
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* ---------- Barra de separadores ---------- */
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* A margem segura fica por baixo dos botões (barra do iPhone). */
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+.tabbar[hidden] {
+  display: none;
+}
+
+.tabbar-inner {
+  max-width: 480px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.tab {
+  min-height: var(--tabbar-height);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-half);
+  border: 0;
+  background: none;
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+}
+
+.tab svg {
+  width: var(--space-3);
+  height: var(--space-3);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tab[aria-current="page"] {
+  color: var(--color-accent);
+}
+
+/* Com a barra visível, o conteúdo ganha espaço em baixo para não ficar tapado. */
+body.with-tabbar main {
+  padding-bottom: calc(var(--tabbar-height) + var(--space-3) + env(safe-area-inset-bottom));
+}
+
 /* ---------- Ecrã de treino ---------- */
 
 #workout {
