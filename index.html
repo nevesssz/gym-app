@@ -7,6 +7,14 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0e0e10">
   <title>Gym Tracker</title>
+
+  <!-- PWA: o manifest descreve a app instalada (nome, cores, ecrã inteiro). -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <!-- iOS: nome no ecrã principal e barra de estado transparente por cima do
+       fundo escuro (o conteúdo já respeita a margem segura do topo). -->
+  <meta name="apple-mobile-web-app-title" content="Gym Tracker">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
   <!-- Caminhos relativos (sem "/" no início) para funcionar no GitHub Pages,
        onde a app fica numa subpasta (utilizador.github.io/repositorio/). -->
   <link rel="stylesheet" href="css/styles.css">
