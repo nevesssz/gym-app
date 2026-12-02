@@ -51,10 +51,36 @@ export function formatTime(iso) {
   return timeFormat.format(new Date(iso));
 }
 
+/** Data local no formato AAAA-MM-DD (ordena-se bem como texto). */
+export function dateStamp(date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 /** Data local de hoje no formato AAAA-MM-DD (para nomes de ficheiro). */
 export function todayStamp() {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return dateStamp(new Date());
+}
+
+const relativeFormat = new Intl.RelativeTimeFormat('pt-PT', { numeric: 'always' });
+
+/**
+ * Data relativa, por dias de calendário (hora local):
+ * "hoje", "ontem", "há 3 dias", "há 2 semanas", "há 3 meses".
+ */
+export function formatRelativeDay(iso, now = new Date()) {
+  const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  // Math.round: um dia com mudança de hora tem 23 ou 25 horas.
+  const days = Math.round((midnight(now) - midnight(new Date(iso))) / 86_400_000);
+  if (days <= 0) return 'hoje';
+  if (days === 1) return 'ontem';
+  if (days < 14) return relativeFormat.format(-days, 'day');
+  if (days < 60) return relativeFormat.format(-Math.floor(days / 7), 'week');
+  return relativeFormat.format(-Math.floor(days / 30), 'month');
+}
+
+/** "há 3 dias" -> "Há 3 dias" */
+export function capitalize(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 const kgFormat = new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 2 });

@@ -1,41 +1,67 @@
-// Ecrã principal: começar um treino novo ou continuar o que ficou a meio.
+// Ecrã principal: streak semanal, começar (ou continuar) um treino,
+// grelha de atividade e recordes recentes.
 
 import {
   TYPE_LABELS,
   WEEKLY_GOAL,
+  STREAK_MIN,
   getAllWorkouts,
   findActiveWorkout,
-  findLastCompleted,
-  suggestType,
-  countThisWeek,
-  createWorkout,
+  computeStreak,
+  trainedDays,
+  recentRecords,
+  exerciseName,
+  startOfWeek,
   discardWorkout,
   durationMs,
 } from './workouts.js';
-import { formatDate, formatLongDate, formatTime, formatMinutes } from './format.js';
+import {
+  formatDate,
+  formatLongDate,
+  formatTime,
+  formatMinutes,
+  formatKg,
+  formatRelativeDay,
+  capitalize,
+  dateStamp,
+  roundKg,
+  escapeHtml,
+} from './format.js';
 import { ask } from './dialog.js';
 
 const section = document.getElementById('home');
 
+/** Semanas (colunas) da grelha de atividade. */
+const GRID_WEEKS = 16;
+
+// Os traços de logo.svg. O viewBox corta a margem à volta do triângulo e o
+// traço é mais grosso (ver .brand svg no CSS) para se ler em tamanho pequeno.
+const LOGO_SVG = `
+  <svg viewBox="13 10.5 74 74" aria-hidden="true">
+    <path d="M26 79 L84 79 L50 16 L16 79"/>
+    <path d="M35 72 L73 72 L50 30 L27 72"/>
+    <path d="M45 65 L62 65 L50 44 L38 65"/>
+  </svg>`;
+
 /**
  * Desenha o ecrã principal.
- * `onOpenWorkout(workout)` é chamado para abrir o ecrã de treino.
+ * `onStart()` abre a página de escolha (Upper / Lower).
+ * `onOpenWorkout(workout)` abre o ecrã de treino (para continuar um a meio).
  */
-export async function renderHome({ onOpenWorkout }) {
+export async function renderHome({ onStart, onOpenWorkout }) {
   const workouts = await getAllWorkouts();
   const active = findActiveWorkout(workouts);
-  const last = findLastCompleted(workouts);
+  const now = new Date();
 
   section.innerHTML = `
     <header class="screen-head">
-      <p class="caption">${formatLongDate(new Date())}</p>
-      <h1 class="title">Treino</h1>
+      <h1 class="title brand">${LOGO_SVG}Delta</h1>
+      <p class="caption">${formatLongDate(now)}</p>
     </header>
-    ${active ? activeHtml(active) : startHtml(suggestType(workouts), last)}
-    <div class="cards-2">
-      ${lastWorkoutCardHtml(last)}
-      ${weekCardHtml(countThisWeek(workouts))}
-    </div>
+    ${streakCardHtml(computeStreak(workouts, now))}
+    ${active ? activeHtml(active) : '<button class="btn btn-primary" id="start">Começar treino</button>'}
+    ${activityCardHtml(trainedDays(workouts), now)}
+    ${recordsCardHtml(recentRecords(workouts), now)}
   `;
 
   if (active) {
@@ -51,53 +77,40 @@ export async function renderHome({ onOpenWorkout }) {
       );
       if (answer === 'discard') {
         await discardWorkout(active);
-        await renderHome({ onOpenWorkout });
+        await renderHome({ onStart, onOpenWorkout });
       }
     });
   } else {
-    setupStart(onOpenWorkout);
+    section.querySelector('#start').addEventListener('click', onStart);
   }
 }
 
-// ---------- Começar treino ----------
+// ---------- Streak semanal ----------
 
-function startHtml(suggested, last) {
-  // Controlo segmentado: um botão por tipo; o sugerido já vem escolhido.
-  const segment = (type) => `
-    <button class="segment" data-type="${type}" aria-pressed="${type === suggested}">
-      ${TYPE_LABELS[type]}
-    </button>`;
+function streakCardHtml({ weeks, perfect, thisWeek, secured }) {
+  // Um marcador por treino do objetivo (4); o 3.º garante a semana.
+  let markers = '';
+  for (let i = 0; i < WEEKLY_GOAL; i++) {
+    markers += `<span class="${i < thisWeek ? 'done' : ''}"></span>`;
+  }
 
-  const hint = last
-    ? `Sugerido: ${TYPE_LABELS[suggested]} (o último foi ${TYPE_LABELS[last.type]})`
-    : `Sugerido: ${TYPE_LABELS[suggested]}`;
+  let status;
+  if (thisWeek >= WEEKLY_GOAL) status = '<span class="accent-text">Semana perfeita</span>';
+  else if (secured) status = '<span class="accent-text">Semana garantida</span>';
+  else status = `Esta semana <span class="tabular">${thisWeek}/${STREAK_MIN}</span>`;
+
+  const weeksText = weeks === 1 ? 'semana' : 'semanas';
+  const perfectText = perfect === 1 ? '1 perfeita' : `${perfect} perfeitas`;
 
   return `
-    <div class="start">
-      <div class="segmented" role="group" aria-label="Tipo de treino">
-        ${segment('upper')}
-        ${segment('lower')}
-      </div>
-      <p class="caption">${hint}</p>
-      <button class="btn btn-primary" id="start">Começar treino</button>
+    <div class="card">
+      <p class="caption">Semanas seguidas com ${STREAK_MIN} ou mais treinos</p>
+      <p class="streak-count tabular">
+        ${weeks} <small>${weeksText}${perfect > 0 ? ` · ${perfectText}` : ''}</small>
+      </p>
+      <div class="week-bar week-bar-lg" aria-hidden="true">${markers}</div>
+      <p class="caption">${status}</p>
     </div>`;
-}
-
-function setupStart(onOpenWorkout) {
-  const segments = section.querySelectorAll('.segment');
-  for (const segment of segments) {
-    segment.addEventListener('click', () => {
-      for (const s of segments) s.setAttribute('aria-pressed', String(s === segment));
-    });
-  }
-
-  const startButton = section.querySelector('#start');
-  startButton.addEventListener('click', async () => {
-    startButton.disabled = true; // evita criar dois treinos com um duplo toque
-    const selected = section.querySelector('.segment[aria-pressed="true"]');
-    const workout = await createWorkout(selected.dataset.type);
-    onOpenWorkout(workout);
-  });
 }
 
 // ---------- Treino por terminar ----------
@@ -117,36 +130,75 @@ function activeHtml(workout) {
     </div>`;
 }
 
-// ---------- Cartões ----------
+// ---------- Grelha de atividade ----------
+// Colunas = semanas (a mais antiga à esquerda, a atual à direita),
+// linhas = dias (segunda em cima, domingo em baixo). Só HTML + CSS: o CSS
+// enche a grelha coluna a coluna (grid-auto-flow: column).
 
-function lastWorkoutCardHtml(last) {
-  if (!last) {
-    return `
-      <div class="card">
-        <p class="caption">Último treino</p>
-        <p class="secondary">Ainda nenhum</p>
-      </div>`;
+function activityCardHtml(days, now) {
+  const today = dateStamp(now);
+  const day = startOfWeek(now);
+  day.setDate(day.getDate() - (GRID_WEEKS - 1) * 7); // segunda-feira da 1.ª coluna
+
+  let cells = '';
+  let trained = 0;
+  for (let i = 0; i < GRID_WEEKS * 7; i++) {
+    const key = dateStamp(day);
+    if (key > today) {
+      // Dias que ainda não chegaram: ficam vazios (AAAA-MM-DD compara-se como texto).
+      cells += '<span class="future"></span>';
+    } else {
+      const type = days.get(key); // 'upper', 'lower' ou undefined
+      if (type) trained++;
+      const classes = [type, key === today ? 'today' : ''].filter(Boolean).join(' ');
+      const label = type ? `${formatDate(day)} · ${TYPE_LABELS[type]}` : formatDate(day);
+      cells += `<span class="${classes}" title="${label}"></span>`;
+    }
+    day.setDate(day.getDate() + 1);
   }
+
+  const daysText = trained === 1 ? '1 dia' : `${trained} dias`;
   return `
     <div class="card">
-      <p class="caption">Último treino</p>
-      <p class="stat-value">${TYPE_LABELS[last.type]}</p>
-      <p class="caption tabular">${formatDate(last.startedAt)}<br>${formatMinutes(durationMs(last))}</p>
+      <div class="card-head">
+        <p class="caption">Últimas ${GRID_WEEKS} semanas</p>
+        <p class="caption tabular">${daysText} com treino</p>
+      </div>
+      <div class="activity" style="--weeks: ${GRID_WEEKS}" role="img"
+           aria-label="Treinos das últimas ${GRID_WEEKS} semanas: ${daysText} com treino">
+        ${cells}
+      </div>
+      <div class="legend caption" aria-hidden="true">
+        <span><i class="swatch upper"></i>${TYPE_LABELS.upper}</span>
+        <span><i class="swatch lower"></i>${TYPE_LABELS.lower}</span>
+        <span><i class="swatch today"></i>Hoje</span>
+      </div>
     </div>`;
 }
 
-function weekCardHtml(count) {
-  // Um segmento por treino do objetivo; os feitos ficam na cor de destaque.
-  let segments = '';
-  for (let i = 0; i < WEEKLY_GOAL; i++) {
-    segments += `<span class="${i < count ? 'done' : ''}"></span>`;
+// ---------- Recordes recentes ----------
+
+function recordsCardHtml(records, now) {
+  if (records.length === 0) {
+    return `
+      <div class="card">
+        <p class="caption">Recordes recentes</p>
+        <p class="secondary">Aparecem aqui quando bateres o teu maior peso num exercício.</p>
+      </div>`;
   }
+
+  const items = records.map((r) => `
+    <li>
+      <span>${escapeHtml(exerciseName(r.exerciseId))}</span>
+      <span class="record-kg tabular">${formatKg(r.kg)} kg</span>
+      <span class="caption tabular">
+        ${capitalize(formatRelativeDay(r.date, now))} · +${formatKg(roundKg(r.kg - r.previousKg))} kg
+      </span>
+    </li>`).join('');
+
   return `
     <div class="card">
-      <p class="caption">Esta semana</p>
-      <p class="stat-value tabular" aria-label="${count} de ${WEEKLY_GOAL} treinos">
-        ${count}<small>/${WEEKLY_GOAL}</small>
-      </p>
-      <div class="week-bar" aria-hidden="true">${segments}</div>
+      <p class="caption">Recordes recentes</p>
+      <ul class="records">${items}</ul>
     </div>`;
 }

@@ -34,6 +34,9 @@
 
   /* Um único raio de cantos */
   --radius: 12px;
+  /* Única exceção: os quadrados da grelha de atividade (~16 px). Com 12 px
+     o browser limita o raio a metade do lado e viravam círculos. */
+  --radius-cell: 4px;
 
   /* Tipografia do sistema (SF no iPhone, Segoe UI no Windows) */
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -251,9 +254,10 @@ input:focus-visible {
   background: var(--color-surface);
 }
 
-.cards-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* Linha de topo de um cartão: título à esquerda, valor à direita. */
+.card-head {
+  display: flex;
+  justify-content: space-between;
   gap: var(--space-1);
 }
 
@@ -267,7 +271,25 @@ input:focus-visible {
   font-weight: var(--weight-bold);
 }
 
-/* ---------- Controlo segmentado (Upper | Lower) ---------- */
+/* Etiqueta em destaque (ex.: "Sugerido"). */
+.tag-accent {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+/* Texto na cor de destaque (ex.: "Semana garantida"). */
+.accent-text {
+  color: var(--color-accent);
+  font-weight: var(--weight-bold);
+}
+
+/* Botão "‹ Voltar" encostado à margem, como o "‹ Sair" do treino. */
+.back {
+  align-self: flex-start;
+  margin-left: calc(-1 * var(--space-1));
+}
+
+/* ---------- Controlo segmentado (ex.: Peso | 1RM) ---------- */
 
 .segmented {
   display: grid;
@@ -300,14 +322,34 @@ input:focus-visible {
   gap: var(--space-half);
 }
 
-.start {
+/* Cabeçalho: logo Δ + "Delta". O logo mede 1em (o tamanho do título). */
+.brand {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: var(--space-1);
 }
 
-.start .btn-primary {
-  margin-top: var(--space-1);
+.brand svg {
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Streak: número grande de semanas seguidas. */
+.streak-count {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  line-height: 1.2;
+}
+
+.streak-count small {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  color: var(--color-text-2);
 }
 
 .stat-value {
@@ -337,6 +379,135 @@ input:focus-visible {
 
 .week-bar span.done {
   background: var(--color-accent);
+}
+
+/* Versão mais grossa, no cartão da streak. */
+.week-bar-lg span {
+  height: var(--space-1);
+}
+
+/* Grelha de atividade (estilo GitHub): colunas = semanas, linhas = dias.
+   As colunas são frações da largura, por isso os quadrados encolhem com o
+   ecrã e a grelha nunca transborda (~16 px num iPhone de 375 px).
+   O número de semanas vem do JavaScript (--weeks). */
+.activity {
+  display: grid;
+  grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
+  grid-template-rows: repeat(7, auto);
+  grid-auto-flow: column; /* enche coluna a coluna: seg → dom */
+  gap: var(--space-half);
+}
+
+.activity span,
+.swatch {
+  aspect-ratio: 1;
+  border-radius: var(--radius-cell);
+  background: var(--color-raised);
+}
+
+.activity .upper,
+.swatch.upper {
+  background: var(--color-upper);
+}
+
+.activity .lower,
+.swatch.lower {
+  background: var(--color-lower);
+}
+
+/* Dias que ainda não chegaram (resto da semana atual). */
+.activity .future {
+  background: none;
+}
+
+/* Hoje: contorno por fora, na cor do texto. Por fora porque fica sempre em
+   cima do fundo escuro do cartão (por dentro não se via num dia de lower,
+   que é cinzento claro); na cor do texto porque o destaque não se via num
+   dia de upper. Ocupa 3 dos 4 px do intervalo entre quadrados. */
+.activity .today,
+.swatch.today {
+  outline: 2px solid var(--color-text);
+  outline-offset: 1px;
+}
+
+.legend {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1); /* espaço para o contorno de "Hoje" */
+}
+
+.swatch {
+  width: calc(var(--space-1) + var(--space-half)); /* 12 px */
+}
+
+/* Recordes recentes: nome e peso na mesma linha, data por baixo. */
+.records {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.records li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-1);
+}
+
+.records .caption {
+  grid-column: 1 / -1;
+}
+
+.record-kg {
+  font-weight: var(--weight-bold);
+}
+
+/* ---------- Página de escolha (Upper / Lower) ---------- */
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Cartão inteiro tocável. */
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-half);
+  padding: var(--space-3) var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  text-align: left;
+}
+
+.choice:active {
+  background: var(--color-raised);
+}
+
+.choice:disabled {
+  cursor: default;
+}
+
+.choice-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.choice-name {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
 }
 
 /* ---------- Aviso de versão nova ---------- */

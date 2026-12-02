@@ -3,6 +3,7 @@
 import { openDB } from './db.js';
 import { loadPlan } from './workouts.js';
 import { renderHome } from './home.js';
+import { renderChoose } from './choose-screen.js';
 import { openWorkout } from './workout-screen.js';
 import { renderData } from './data-screen.js';
 import { registerServiceWorker, applyUpdate } from './pwa.js';
@@ -12,10 +13,14 @@ const updateBanner = document.getElementById('update-banner');
 const tabbar = document.getElementById('tabbar');
 const screens = {
   home: document.getElementById('home'),
+  choose: document.getElementById('choose'),
   workout: document.getElementById('workout'),
   stats: document.getElementById('stats'),
   data: document.getElementById('data'),
 };
+
+// Ecrãs que não são um separador: qual separador fica ativo neles.
+const parentTab = { choose: 'home' };
 
 /**
  * Mostra um ecrã e esconde os outros.
@@ -34,8 +39,9 @@ function showScreen(name) {
   // Dá espaço em baixo para o conteúdo não ficar tapado pela barra.
   document.body.classList.toggle('with-tabbar', withTabbar);
 
+  const activeTab = parentTab[name] ?? name;
   for (const tab of tabbar.querySelectorAll('.tab')) {
-    if (tab.dataset.tab === name) tab.setAttribute('aria-current', 'page');
+    if (tab.dataset.tab === activeTab) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
   }
 
@@ -60,8 +66,14 @@ document.getElementById('update-button').addEventListener('click', (event) => {
 // ---------- Navegação ----------
 
 async function goHome() {
-  await renderHome({ onOpenWorkout: goWorkout });
+  await renderHome({ onStart: goChoose, onOpenWorkout: goWorkout });
   showScreen('home');
+}
+
+/** Página de escolha (Upper / Lower), aberta pelo botão "Começar treino". */
+async function goChoose() {
+  await renderChoose({ onStart: goWorkout, onBack: goHome });
+  showScreen('choose');
 }
 
 async function goWorkout(workout) {

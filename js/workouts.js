@@ -2,11 +2,15 @@
 // Tudo o que precisa de dados guardados passa por aqui.
 
 import * as db from './db.js';
+import { dateStamp } from './format.js';
 
 export const TYPE_LABELS = { upper: 'Upper', lower: 'Lower' };
 
 /** Objetivo semanal de treinos (ver CLAUDE.md: 4 por semana). */
 export const WEEKLY_GOAL = 4;
+
+/** Mínimo de treinos numa semana para a streak continuar (ver CLAUDE.md). */
+export const STREAK_MIN = 3;
 
 // ---------- Plano ----------
 
@@ -30,6 +34,15 @@ export function exercisesFor(type) {
   return plan[type];
 }
 
+/** Nome de um exercício a partir do id (o próprio id, se já não estiver no plano). */
+export function exerciseName(id) {
+  for (const type of Object.keys(TYPE_LABELS)) {
+    const exercise = exercisesFor(type).find((e) => e.id === id);
+    if (exercise) return exercise.name;
+  }
+  return id;
+}
+
 // ---------- Consultas (funções puras sobre a lista de treinos) ----------
 
 /**
@@ -51,6 +64,11 @@ export function findLastCompleted(workouts) {
   return workouts.findLast((w) => w.endedAt !== null) ?? null;
 }
 
+/** Último treino concluído de um tipo ('upper' ou 'lower'), ou null. */
+export function findLastOfType(workouts, type) {
+  return workouts.findLast((w) => w.endedAt !== null && w.type === type) ?? null;
+}
+
 /** Sugere o tipo oposto ao do último treino concluído (Upper se não houver). */
 export function suggestType(workouts) {
   const last = findLastCompleted(workouts);
@@ -66,10 +84,102 @@ export function startOfWeek(date = new Date()) {
   return monday;
 }
 
-/** Número de treinos terminados desde segunda-feira desta semana. */
-export function countThisWeek(workouts, now = new Date()) {
-  const start = startOfWeek(now);
-  return workouts.filter((w) => w.endedAt !== null && new Date(w.startedAt) >= start).length;
+/** Identifica a semana de `date`: a segunda-feira às 00:00 (hora local), em ms. */
+const weekKey = (date) => startOfWeek(date).getTime();
+
+/**
+ * Streak semanal: semanas seguidas (seg–dom) com pelo menos STREAK_MIN
+ * treinos terminados. Calculada sempre a partir dos treinos, nunca guardada.
+ *  - A semana em curso não quebra a streak: só soma quando chegar a 3.
+ *  - Semana com WEEKLY_GOAL (4) ou mais treinos = "perfeita".
+ *  - Conta a data de início do treino, na hora local.
+ * Devolve { weeks, perfect, thisWeek, secured }:
+ *  weeks = semanas da streak, perfect = quantas delas foram perfeitas,
+ *  thisWeek = treinos terminados esta semana, secured = esta semana já conta.
+ */
+export function computeStreak(workouts, now = new Date()) {
+  // 1. Treinos terminados de cada semana.
+  const perWeek = new Map();
+  for (const w of workouts) {
+    if (w.endedAt === null) continue; // o treino a meio ainda não conta
+    const key = weekKey(new Date(w.startedAt));
+    perWeek.set(key, (perWeek.get(key) ?? 0) + 1);
+  }
+
+  const thisWeek = perWeek.get(weekKey(now)) ?? 0;
+  const secured = thisWeek >= STREAK_MIN;
+
+  // 2. Recuar a partir da semana passada enquanto cada semana tiver ≥ 3.
+  //    Pára na primeira que não chegue (uma semana sem treinos tem 0).
+  let weeks = 0;
+  let perfect = 0;
+  const monday = startOfWeek(now);
+  for (;;) {
+    // setDate, e não "menos 7 dias em ms": assim não falha na mudança de hora.
+    monday.setDate(monday.getDate() - 7);
+    const count = perWeek.get(weekKey(monday)) ?? 0;
+    if (count < STREAK_MIN) break;
+    weeks++;
+    if (count >= WEEKLY_GOAL) perfect++;
+  }
+
+  // 3. A semana em curso só entra quando já está garantida.
+  if (secured) {
+    weeks++;
+    if (thisWeek >= WEEKLY_GOAL) perfect++;
+  }
+
+  return { weeks, perfect, thisWeek, secured };
+}
+
+/**
+ * Dias com treino terminado, para a grelha de atividade:
+ * Map de "AAAA-MM-DD" (data local de início) para o tipo do treino.
+ * Com dois treinos no mesmo dia fica o tipo do último.
+ */
+export function trainedDays(workouts) {
+  const days = new Map();
+  for (const w of workouts) {
+    if (w.endedAt !== null) days.set(dateStamp(new Date(w.startedAt)), w.type);
+  }
+  return days;
+}
+
+/**
+ * Recordes recentes: sessões em que o maior peso de um exercício passou o
+ * maior peso de todas as sessões anteriores. A primeira sessão de cada
+ * exercício não conta (é o ponto de partida, não um recorde).
+ * Devolve os `limit` mais recentes, no máximo um por exercício, do mais
+ * recente para o mais antigo: [{ exerciseId, kg, previousKg, date }].
+ */
+export function recentRecords(workouts, limit = 3) {
+  const best = new Map(); // exerciseId -> maior peso até essa sessão
+  const records = [];
+
+  for (const w of workouts) {
+    if (w.endedAt === null) continue;
+    for (const entry of w.exercises) {
+      if (entry.sets.length === 0) continue;
+      const kg = Math.max(...entry.sets.map((s) => s.kg));
+      const previousKg = best.get(entry.id);
+      if (previousKg === undefined) {
+        best.set(entry.id, kg); // primeira vez: só fica como referência
+      } else if (kg > previousKg) {
+        records.push({ exerciseId: entry.id, kg, previousKg, date: w.startedAt });
+        best.set(entry.id, kg);
+      }
+    }
+  }
+
+  // Do fim para o início, saltando exercícios que já apareceram.
+  const recent = [];
+  const seen = new Set();
+  for (let i = records.length - 1; i >= 0 && recent.length < limit; i--) {
+    if (seen.has(records[i].exerciseId)) continue;
+    seen.add(records[i].exerciseId);
+    recent.push(records[i]);
+  }
+  return recent;
 }
 
 /**

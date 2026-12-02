@@ -47,14 +47,14 @@ Tudo está definido em variáveis no topo de `css/styles.css`. **Não usar cores
   - `--color-bg` `#0e0e10` (fundo), `--color-surface` `#18181b` (cartões, barra, diálogos), `--color-raised` `#232327` (botões secundários, trilhos, − / +), `--color-line` `#303036` (linhas), `--color-text-2` `#8b8b94` (texto secundário), `--color-text` `#f4f4f5` (texto).
   - `--color-accent` `#a3e635` (lima), com texto `--color-on-accent` por cima. Só para a ação principal, a seleção, o separador ativo, o "sobe o peso", o progresso e o foco.
   - Sem cores de estado (vermelho, verde, etc.). Ações destrutivas usam botão secundário e pedem confirmação.
-  - Cores de dados: Upper = `--color-upper` (o destaque), Lower = `--color-lower` `#d4d4d8` (para o calendário da v3).
-- **Espaçamento:** escala de 8 px, `--space-1` a `--space-6` (8, 16, 24, 32, 48, 64). `--space-half` (4 px) só dentro de controlos compactos (ex.: − valor +).
-- **Cantos:** um único raio, `--radius` (12 px), em tudo.
+  - Cores de dados: Upper = `--color-upper` (o destaque), Lower = `--color-lower` `#d4d4d8` (grelha de atividade e calendário da v3).
+- **Espaçamento:** escala de 8 px, `--space-1` a `--space-6` (8, 16, 24, 32, 48, 64). `--space-half` (4 px) só dentro de controlos compactos (ex.: − valor +, marcadores, grelha de atividade).
+- **Cantos:** um único raio, `--radius` (12 px), em tudo. Única exceção: `--radius-cell` (4 px) nos quadrados da grelha de atividade, que medem ~16 px e com 12 px viravam círculos.
 - **Profundidade:** sem sombras. A separação faz-se com os tons de cinzento; linhas de 1 px só em campos de texto, no topo da barra de separadores e nos diálogos.
 - **Tipografia:** fonte do sistema (`--font`). Tamanhos `--text-xs` a `--text-xl` (13, 15, 17, 22, 28 px); pesos 400 e 600. Números com `tabular-nums` (classe `.tabular`). Campos de texto com pelo menos 16 px (o iOS faz zoom abaixo disso).
 - **Toque:** alvos com `--tap-min` (48 px) no mínimo; botões normais com `--tap` (56 px).
-- **Componentes:** `.btn` (secundário), `.btn-primary` (no máximo um por ecrã), `.btn-ghost`, `.card`, `.tag`, `.segmented` / `.segment`, `.caption`, `.title`.
-- **Navegação:** barra de separadores fixa em baixo (Treino, Estatísticas, Dados), que respeita a margem segura do iPhone. Fica escondida no ecrã de treino, que tem a sua própria navegação em baixo.
+- **Componentes:** `.btn` (secundário), `.btn-primary` (no máximo um por ecrã), `.btn-ghost`, `.card` (com `.card-head` para título + valor), `.tag` / `.tag-accent`, `.accent-text`, `.week-bar` (marcadores), `.segmented` / `.segment`, `.caption`, `.title`.
+- **Navegação:** barra de separadores fixa em baixo (Treino, Estatísticas, Dados), que respeita a margem segura do iPhone. Fica escondida no ecrã de treino, que tem a sua própria navegação em baixo. Na página de escolha fica visível, com Treino ativo.
 
 ## Plano de treino
 
@@ -90,10 +90,26 @@ Cada treino é um registo independente (preparado para mais tarde ser um ficheir
 ## Funcionalidades
 
 ### Ecrã principal
-- Botão grande "Começar treino" e escolha entre Upper e Lower.
-- Sugere o tipo oposto ao do último treino concluído, mas deixa escolher qualquer um.
-- Se houver um treino por terminar, oferece "Continuar treino".
-- Cartões "Último treino" (tipo, data, duração) e "Esta semana" (treinos terminados de segunda a domingo, face ao objetivo de 4).
+De cima para baixo:
+- Cabeçalho: logo Δ pequeno + "Delta", com a data por baixo.
+- Cartão da streak semanal (regras abaixo): semanas seguidas, quantas foram perfeitas e o progresso da semana em curso (4 marcadores; "2/3", "Semana garantida" aos 3, "Semana perfeita" aos 4).
+- Botão "Começar treino", que abre a página de escolha. Se houver um treino por terminar, em vez dele: "Continuar treino" e "Descartar treino" (pede confirmação).
+- Grelha de atividade estilo GitHub, só HTML + CSS: colunas = últimas 16 semanas (a atual à direita), linhas = seg–dom. Dia com treino terminado pintado com a cor do tipo (dois no mesmo dia: o último); dia atual com contorno; dias futuros vazios. Os quadrados encolhem com a largura (frações), por isso a grelha cabe em qualquer iPhone. É só de leitura.
+- Cartão "Recordes recentes": os 3 últimos recordes, no máximo um por exercício, com data relativa e quanto subiu. Recorde = sessão em que o maior peso de um exercício passa o maior peso de todas as sessões anteriores; a primeira sessão de cada exercício não conta.
+
+### Streak semanal
+- Conta **semanas seguidas (segunda a domingo) com pelo menos 3 treinos terminados**. Semanas com 4 ou mais são "perfeitas".
+- É **sempre calculada a partir dos treinos** (`computeStreak` em `js/workouts.js`), nunca guardada.
+- A **semana em curso não quebra a streak**: enquanto tiver menos de 3, a streak vale as semanas anteriores; ao chegar a 3 ("semana garantida") passa a contar também.
+- Uma semana passada com menos de 3 treinos (incluindo nenhum) quebra a streak.
+- Primeiro treino de sempre: a streak é 0 até essa semana chegar a 3.
+- Só contam treinos terminados (o treino a meio conta quando terminar), pela data de início na hora local. Dois treinos no mesmo dia contam como dois.
+
+### Página de escolha
+- Aberta por "Começar treino"; "‹ Voltar" regressa ao ecrã principal.
+- Um cartão por tipo (Upper, Lower) com o nº de exercícios, "Última vez há X dias" e a etiqueta "Sugerido" no tipo oposto ao do último treino concluído (sem treinos, nenhum é sugerido).
+- Tocar num cartão cria o treino e abre o ecrã de treino.
+- Os exercícios vêm sempre do plano (`exercisesFor` / `getPlan`), para a edição do plano (v5) funcionar sem mudanças aqui.
 
 ### Ecrã de treino
 - Cronómetro do treino no topo. **Calculado a partir de `startedAt`** (o iOS suspende a app com o ecrã bloqueado; não usar um contador incremental).
