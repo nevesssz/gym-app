@@ -1,6 +1,8 @@
-# Gym Tracker — contexto do projeto
+# Delta — contexto do projeto
 
-App pessoal para registar treinos de ginásio. Um único utilizador (eu). Uso principal: iPhone, durante o treino. Secundário: PC, para consultar estatísticas.
+App pessoal para registar treinos de ginásio, chamada **Delta**. Um único utilizador (eu). Uso principal: iPhone, durante o treino. Secundário: PC, para consultar estatísticas.
+
+O nome antigo ("Gym Tracker") ficou nos identificadores internos: base de dados IndexedDB `gym-tracker`, prefixo da cache `gym-tracker-` e campo `"app": "gym-tracker"` das cópias de segurança. **Não os mudar**: perdiam-se os treinos guardados, a cache antiga ficava por apagar e as cópias antigas deixavam de ser reconhecidas.
 
 Estou a usar este projeto para aprender. No fim de cada tarefa, explica em poucas linhas o que mudaste e porquê.
 
@@ -17,6 +19,7 @@ Estou a usar este projeto para aprender. No fim de cada tarefa, explica em pouca
 ## Design
 
 - Simples e funcional. Cores planas, **sem gradientes**, sem sombras exageradas, sem animações decorativas.
+  - Única exceção: o splash de arranque em `index.html` (o logo desenha-se traço a traço e desvanece). Dura menos de 1 s, tocar salta-o e não aparece com `prefers-reduced-motion`.
 - Tema escuro por defeito.
 - Alvos de toque grandes (mínimo 48 px); vai ser usado com as mãos suadas.
 - Uma ação principal por ecrã, bem visível.
@@ -118,6 +121,12 @@ Trabalha uma fase de cada vez; não avances sem eu pedir.
 - Em `localhost` o service worker não é registado (para não servir ficheiros antigos durante o desenvolvimento); para o testar, abrir com `?sw` no endereço.
 - `manifest.webmanifest` usa caminhos relativos (`"./"`) para funcionar em `/gym-app/` no GitHub Pages e em `/` no PC.
 - No iOS, a app instalada no ecrã principal tem armazenamento separado do Safari: os dados passam de um para o outro com Exportar / Importar.
+
+## Identidade visual
+
+- `logo.svg` (traços, usado no splash) e `icon.svg` (base dos ícones) são a fonte do logo.
+- Os PNG de `icons/` (180 para o iOS, 192 e 512 para o manifest, sem cantos arredondados) e de `splash/` (imagens de arranque do iOS, só com `--color-bg`, uma por tamanho de iPhone) são gerados. **Se `icon.svg` ou a cor de fundo mudarem, voltar a gerá-los** com `powershell -ExecutionPolicy Bypass -File tools\make-images.ps1` (usa o Edge do Windows em modo headless; não instala nada).
+- Um iPhone novo com outro tamanho de ecrã: acrescenta-se à lista do script e a etiqueta `apple-touch-startup-image` que ele imprime vai para o `<head>`.
 
 ## Convenções
 
