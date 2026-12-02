@@ -1,5 +1,6 @@
-// Detalhe de um treino do Histórico: as séries de cada exercício comparadas
-// com a sessão anterior, os recordes batidos e o resumo das reps.
+// Detalhe de um treino (aberto no Histórico ou num dia do calendário das
+// Estatísticas): as séries de cada exercício comparadas com a sessão
+// anterior, os recordes batidos e o resumo das reps.
 // Também se editam as séries e se apaga o treino (com "Desfazer").
 //
 // Os cálculos vêm de progress.js; aqui só se desenha.
@@ -44,16 +45,17 @@ const COMPARISON = {
   same: '<span class="cmp" role="img" aria-label="Igual à sessão anterior">=</span>',
 };
 
-// Estado do ecrã: { id, editing, onBack, onDeleted }
+// Estado do ecrã: { id, editing, backLabel, onBack, onDeleted }
 let state = null;
 
 /**
- * Abre o detalhe do treino `id`.
- * `onBack()` volta à lista; `onDeleted(workout)` é chamado depois de o
- * treino ser apagado (quem chama mostra o "Desfazer").
+ * Abre o detalhe do treino `id`, a partir do Histórico ou das Estatísticas.
+ * `backLabel` é o texto do botão de voltar ("‹ Histórico", "‹ Estatísticas");
+ * `onBack()` volta ao ecrã de onde se veio; `onDeleted(workout)` é chamado
+ * depois de o treino ser apagado (quem chama mostra o "Desfazer").
  */
-export async function openWorkoutDetail(id, { onBack, onDeleted }) {
-  state = { id, editing: false, onBack, onDeleted };
+export async function openWorkoutDetail(id, { backLabel = '‹ Histórico', onBack, onDeleted }) {
+  state = { id, editing: false, backLabel, onBack, onDeleted };
   await render();
 }
 
@@ -65,7 +67,7 @@ async function render() {
     // Ex.: apagado noutro separador do browser.
     section.innerHTML = `
       <header class="screen-head">
-        <button class="btn-ghost back" id="detail-back">‹ Histórico</button>
+        <button class="btn-ghost back" id="detail-back">${state.backLabel}</button>
       </header>
       <div class="card"><p class="secondary">Este treino já não existe.</p></div>`;
     section.querySelector('#detail-back').addEventListener('click', state.onBack);
@@ -120,7 +122,7 @@ function renderView(workouts, index) {
 
   section.innerHTML = `
     <header class="screen-head">
-      <button class="btn-ghost back" id="detail-back">‹ Histórico</button>
+      <button class="btn-ghost back" id="detail-back">${state.backLabel}</button>
       <h1 class="title">${TYPE_LABELS[workout.type]}</h1>
       <p class="caption">${dateLine(workout)}</p>
     </header>

@@ -3,7 +3,7 @@
 //
 // Só funções puras: recebem dados e devolvem resultados, sem tocar no DOM
 // nem na base de dados. Usadas no ecrã de treino, na pré-visualização, na
-// página inicial e no Histórico, e também vão servir às Estatísticas (v3).
+// página inicial, no Histórico e nas Estatísticas.
 //
 // `workouts` é sempre a lista do mais antigo para o mais recente, como sai
 // de getAllWorkouts().
@@ -82,9 +82,42 @@ export function repRangeSummary(workout, getExercise) {
   return summary;
 }
 
+/** 1RM estimado pela fórmula de Epley: kg × (1 + reps / 30). */
+export function estimatedOneRepMax(set) {
+  return set.kg * (1 + set.reps / 30);
+}
+
 /** Total de séries registadas num treino. */
 export function countSets(workout) {
   return workout.exercises.reduce((total, e) => total + e.sets.length, 0);
+}
+
+// ---------- Evolução de um exercício (Estatísticas) ----------
+
+/**
+ * Sessões de um exercício em treinos terminados, da mais antiga para a mais
+ * recente: [{ workoutId, date, sets, best }], com best = bestSet(sets).
+ */
+export function exerciseHistory(workouts, exerciseId) {
+  const sessions = [];
+  for (const w of workouts) {
+    if (w.endedAt === null) continue;
+    const entry = w.exercises.find((e) => e.id === exerciseId);
+    if (entry && entry.sets.length > 0) {
+      sessions.push({ workoutId: w.id, date: w.startedAt, sets: entry.sets, best: bestSet(entry.sets) });
+    }
+  }
+  return sessions;
+}
+
+/** Ids dos exercícios com pelo menos uma série registada em treinos terminados. */
+export function exercisesWithHistory(workouts) {
+  const ids = new Set();
+  for (const w of workouts) {
+    if (w.endedAt === null) continue;
+    for (const e of w.exercises) if (e.sets.length > 0) ids.add(e.id);
+  }
+  return ids;
 }
 
 // ---------- Recordes ----------

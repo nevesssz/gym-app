@@ -6,6 +6,7 @@ import { renderHome } from './home.js';
 import { renderChoose } from './choose-screen.js';
 import { renderPreview } from './preview-screen.js';
 import { openWorkout } from './workout-screen.js';
+import { renderStats } from './stats-screen.js';
 import { renderHistory } from './history-screen.js';
 import { openWorkoutDetail } from './history-detail.js';
 import { showToast, hideToast } from './toast.js';
@@ -25,7 +26,11 @@ const screens = {
 };
 
 // Ecrãs que não são um separador: qual separador fica ativo neles.
+// O do detalhe muda conforme se abriu no Histórico ou nas Estatísticas (goDetail).
 const parentTab = { choose: 'home', preview: 'home', detail: 'history' };
+
+// Ecrã onde está o aviso "Treino apagado · Desfazer" (o toast sai ao mudar de ecrã).
+let toastScreen = null;
 
 // Ecrãs com a sua própria barra em baixo, onde a barra de separadores sai:
 // o treino (Anterior / Saltar / Próximo) e a pré-visualização (Começar treino).
@@ -38,8 +43,8 @@ function showScreen(name) {
     el.hidden = key !== name;
   }
   refreshUpdateBanner();
-  // O "Treino apagado · Desfazer" só faz sentido no Histórico.
-  if (name !== 'history') hideToast();
+  // O "Treino apagado · Desfazer" só fica no ecrã para onde se voltou.
+  if (name !== toastScreen) hideToast();
 
   const withTabbar = !withoutTabbar.includes(name);
   tabbar.hidden = !withTabbar;
@@ -95,35 +100,57 @@ async function goWorkout(workout) {
   showScreen('workout');
 }
 
+/**
+ * Estatísticas. `keepMonth`: true ao voltar do detalhe de um treino (fica no
+ * mesmo mês); ao tocar no separador abre no mês atual.
+ */
+async function goStats({ keepMonth = false } = {}) {
+  await renderStats({ keepMonth, onOpenWorkout: (id) => goDetail(id, 'stats') });
+  showScreen('stats');
+}
+
 async function goHistory() {
-  await renderHistory({ onOpen: goDetail });
+  await renderHistory({ onOpen: (id) => goDetail(id, 'history') });
   showScreen('history');
 }
 
-async function goDetail(id) {
-  await openWorkoutDetail(id, { onBack: goHistory, onDeleted: workoutDeleted });
+// De onde se pode abrir o detalhe de um treino, e como se volta para lá.
+const detailOrigins = {
+  history: { label: '‹ Histórico', back: goHistory },
+  stats: { label: '‹ Estatísticas', back: () => goStats({ keepMonth: true }) },
+};
+
+/** Detalhe de um treino, aberto a partir de `from` ('history' ou 'stats'). */
+async function goDetail(id, from) {
+  parentTab.detail = from; // o separador de onde se veio fica ativo
+  await openWorkoutDetail(id, {
+    backLabel: detailOrigins[from].label,
+    onBack: detailOrigins[from].back,
+    onDeleted: (workout) => workoutDeleted(workout, from),
+  });
   showScreen('detail');
 }
 
 /**
- * Depois de apagar um treino: volta à lista e mostra "Desfazer" durante uns
- * segundos. Desfazer grava outra vez o mesmo registo (mesmo id), por isso o
- * treino volta tal e qual.
+ * Depois de apagar um treino: volta ao ecrã de onde se veio e mostra
+ * "Desfazer" durante uns segundos. Desfazer grava outra vez o mesmo registo
+ * (mesmo id), por isso o treino volta tal e qual.
  */
-async function workoutDeleted(workout) {
-  await goHistory();
+async function workoutDeleted(workout, from) {
+  toastScreen = from;
+  await detailOrigins[from].back();
   showToast('Treino apagado', {
     actionLabel: 'Desfazer',
     onAction: async () => {
       await saveWorkout(workout);
-      if (currentScreen === 'history') await goHistory();
+      if (currentScreen === from) await detailOrigins[from].back();
     },
   });
 }
 
 const tabActions = {
   home: goHome,
-  stats: () => showScreen('stats'),
+  stats: () => goStats(),
   history: goHistory,
 };
 

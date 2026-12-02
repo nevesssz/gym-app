@@ -92,6 +92,17 @@ export function startOfWeek(date = new Date()) {
 /** Identifica a semana de `date`: a segunda-feira às 00:00 (hora local), em ms. */
 const weekKey = (date) => startOfWeek(date).getTime();
 
+/** Treinos terminados de cada semana: Map de weekKey para o número de treinos. */
+function countPerWeek(workouts) {
+  const perWeek = new Map();
+  for (const w of workouts) {
+    if (w.endedAt === null) continue; // o treino a meio ainda não conta
+    const key = weekKey(new Date(w.startedAt));
+    perWeek.set(key, (perWeek.get(key) ?? 0) + 1);
+  }
+  return perWeek;
+}
+
 /**
  * Streak semanal: semanas seguidas (seg–dom) com pelo menos STREAK_MIN
  * treinos terminados. Calculada sempre a partir dos treinos, nunca guardada.
@@ -104,12 +115,7 @@ const weekKey = (date) => startOfWeek(date).getTime();
  */
 export function computeStreak(workouts, now = new Date()) {
   // 1. Treinos terminados de cada semana.
-  const perWeek = new Map();
-  for (const w of workouts) {
-    if (w.endedAt === null) continue; // o treino a meio ainda não conta
-    const key = weekKey(new Date(w.startedAt));
-    perWeek.set(key, (perWeek.get(key) ?? 0) + 1);
-  }
+  const perWeek = countPerWeek(workouts);
 
   const thisWeek = perWeek.get(weekKey(now)) ?? 0;
   const secured = thisWeek >= STREAK_MIN;
@@ -138,16 +144,65 @@ export function computeStreak(workouts, now = new Date()) {
 }
 
 /**
- * Dias com treino terminado, para a grelha de atividade:
- * Map de "AAAA-MM-DD" (data local de início) para o tipo do treino.
- * Com dois treinos no mesmo dia fica o tipo do último.
+ * Treinos terminados agrupados por dia: Map de "AAAA-MM-DD" (data local de
+ * início) para a lista dos treinos desse dia, do primeiro para o último.
+ */
+export function workoutsByDay(workouts) {
+  const days = new Map();
+  for (const w of workouts) {
+    if (w.endedAt === null) continue;
+    const key = dateStamp(new Date(w.startedAt));
+    if (!days.has(key)) days.set(key, []);
+    days.get(key).push(w);
+  }
+  return days;
+}
+
+/**
+ * Dias com treino terminado, para a grelha de atividade e o calendário:
+ * Map de "AAAA-MM-DD" para o tipo do treino. Com dois treinos no mesmo dia
+ * fica o tipo do último.
  */
 export function trainedDays(workouts) {
   const days = new Map();
-  for (const w of workouts) {
-    if (w.endedAt !== null) days.set(dateStamp(new Date(w.startedAt)), w.type);
-  }
+  for (const [key, list] of workoutsByDay(workouts)) days.set(key, list.at(-1).type);
   return days;
+}
+
+/** Objetivo de treinos de um mês: WEEKLY_GOAL por cada 7 dias, arredondado (16, 17 ou 18). */
+export function monthGoal(year, month) {
+  const days = new Date(year, month + 1, 0).getDate(); // dia 0 do mês seguinte = último deste
+  return Math.round((days * WEEKLY_GOAL) / 7);
+}
+
+/**
+ * Resumo de um mês (`month` de 0 a 11, como no Date), só com treinos terminados:
+ *  - count / goal: treinos feitos face ao objetivo do mês;
+ *  - avgMs: duração média em ms (null se não houver treinos);
+ *  - perfectWeeks: semanas (seg–dom) com WEEKLY_GOAL ou mais treinos. Cada
+ *    semana conta no mês da sua quinta-feira, onde tem a maioria dos dias,
+ *    por isso nunca conta em dois meses. A semana em curso só conta quando
+ *    já chegou aos 4.
+ */
+export function monthSummary(workouts, year, month) {
+  const inMonth = workouts.filter((w) => {
+    if (w.endedAt === null) return false;
+    const start = new Date(w.startedAt);
+    return start.getFullYear() === year && start.getMonth() === month;
+  });
+  const avgMs =
+    inMonth.length > 0 ? inMonth.reduce((total, w) => total + durationMs(w), 0) / inMonth.length : null;
+
+  const perWeek = countPerWeek(workouts);
+  let perfectWeeks = 0;
+  const thursday = new Date(year, month, 1);
+  thursday.setDate(1 + ((4 - thursday.getDay() + 7) % 7)); // primeira quinta-feira do mês
+  while (thursday.getMonth() === month) {
+    if ((perWeek.get(weekKey(thursday)) ?? 0) >= WEEKLY_GOAL) perfectWeeks++;
+    thursday.setDate(thursday.getDate() + 7);
+  }
+
+  return { count: inMonth.length, goal: monthGoal(year, month), avgMs, perfectWeeks };
 }
 
 // A sessão anterior, os recordes e as comparações estão em progress.js.

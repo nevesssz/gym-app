@@ -11,7 +11,7 @@ Estou a usar este projeto para aprender. No fim de cada tarefa, explica em pouca
 - HTML, CSS e JavaScript (ES modules), **sem build step e sem frameworks**.
 - Publicado no GitHub Pages a partir da raiz do repositório.
 - Persistência local em **IndexedDB** (wrapper pequeno escrito à mão, sem bibliotecas).
-- Gráficos (fase v3): Chart.js, **guardado localmente** em `lib/` (não por CDN) para funcionar offline.
+- Gráficos: Chart.js 4 (`lib/chart.umd.min.js`, licença MIT), **guardado localmente** (não por CDN) e na cache do service worker, para funcionar offline. Só é carregado quando se abrem as Estatísticas. Sem adaptador de datas: o eixo X usa as datas das sessões formatadas à mão.
 - **Não adicionar dependências nem ferramentas novas sem me perguntar primeiro.**
 - Mobile-first e responsivo; tem de funcionar também num browser de PC.
 - Interface em português de Portugal.
@@ -47,14 +47,15 @@ Tudo está definido em variáveis no topo de `css/styles.css`. **Não usar cores
   - `--color-bg` `#0e0e10` (fundo), `--color-surface` `#18181b` (cartões, barra, diálogos), `--color-raised` `#232327` (botões secundários, trilhos, − / +), `--color-line` `#303036` (linhas), `--color-text-2` `#8b8b94` (texto secundário), `--color-text` `#f4f4f5` (texto).
   - `--color-accent` `#a3e635` (lima), com texto `--color-on-accent` por cima. Só para a ação principal, a seleção, o separador ativo, o "sobe o peso", o progresso e o foco.
   - Sem cores de estado (vermelho, verde, etc.). Ações destrutivas usam botão secundário e pedem confirmação (diálogo da app, `js/dialog.js`). Exceção: quando a ação se pode desfazer, acontece logo e mostra um aviso com "Desfazer" durante uns segundos (`js/toast.js`), como apagar um treino no Histórico. Nunca os diálogos nativos do browser (`confirm`, `alert`).
-  - Cores de dados: Upper = `--color-upper` (o destaque), Lower = `--color-lower` `#d4d4d8` (grelha de atividade e calendário da v3).
+  - Cores de dados: Upper = `--color-upper` (o destaque), Lower = `--color-lower` `#d4d4d8`, com texto `--color-on-lower` por cima (grelha de atividade e calendário das Estatísticas).
+  - O Chart.js desenha num canvas, que não lê variáveis CSS: as cores e tamanhos do gráfico são lidos das variáveis com `getComputedStyle` (nunca escritos à mão).
 - **Espaçamento:** escala de 8 px, `--space-1` a `--space-6` (8, 16, 24, 32, 48, 64). `--space-half` (4 px) só dentro de controlos compactos (ex.: − valor +, marcadores, grelha de atividade).
 - **Cantos:** um único raio, `--radius` (12 px), em tudo. Única exceção: `--radius-cell` (4 px) nos quadrados da grelha de atividade, que medem ~16 px e com 12 px viravam círculos.
 - **Profundidade:** sem sombras. A separação faz-se com os tons de cinzento; linhas de 1 px só em campos de texto, no topo da barra de separadores e nos diálogos.
 - **Tipografia:** fonte do sistema (`--font`). Tamanhos `--text-xs` a `--text-xl` (13, 15, 17, 22, 28 px); pesos 400 e 600. Números com `tabular-nums` (classe `.tabular`). Campos de texto com pelo menos 16 px (o iOS faz zoom abaixo disso).
 - **Toque:** alvos com `--tap-min` (48 px) no mínimo; botões normais com `--tap` (56 px).
-- **Componentes:** `.btn` (secundário), `.btn-primary` (no máximo um por ecrã), `.btn-ghost`, `.card` (com `.card-head` para título + valor), `.card-button` (cartão inteiro tocável), `.tag` / `.tag-accent`, `.accent-text`, `.week-bar` (marcadores), `.bottom-bar` (barra fixa em baixo com a ação do ecrã; `.bottom-bar-tabbar` quando há barra de separadores), `.toast` (aviso com "Desfazer"), `.segmented` / `.segment`, `.caption`, `.title`.
-- **Navegação:** barra de separadores fixa em baixo (Treino, Estatísticas, Histórico), que respeita a margem segura do iPhone. Fica escondida no ecrã de treino e na pré-visualização, que têm a sua própria barra em baixo. Nos sub-ecrãs (página de escolha, detalhe de um treino) fica visível, com o separador de onde vieram ativo, e há um "‹ Voltar" / "‹ Histórico" no topo.
+- **Componentes:** `.btn` (secundário), `.btn-primary` (no máximo um por ecrã), `.btn-ghost`, `.card` (com `.card-head` para título + valor), `.card-button` (cartão inteiro tocável), `.tag` / `.tag-accent`, `.accent-text`, `.week-bar` (marcadores), `.bottom-bar` (barra fixa em baixo com a ação do ecrã; `.bottom-bar-tabbar` quando há barra de separadores), `.toast` (aviso com "Desfazer"), `.segmented` / `.segment`, `.select` (dentro de `.select-wrap`, que desenha a seta), `.progress` (barra de progresso), `.month-nav` (‹ mês ›), `.calendar` / `.cal-day`, `.caption`, `.title`.
+- **Navegação:** barra de separadores fixa em baixo (Treino, Estatísticas, Histórico), que respeita a margem segura do iPhone. Fica escondida no ecrã de treino e na pré-visualização, que têm a sua própria barra em baixo. Nos sub-ecrãs (página de escolha, detalhe de um treino) fica visível, com o separador de onde vieram ativo, e há um "‹ Voltar" / "‹ Histórico" / "‹ Estatísticas" no topo.
 
 ## Plano de treino
 
@@ -132,12 +133,19 @@ Fluxo para começar um treino: Início → "Começar treino" → página de esco
 - No lower, antes de terminar, perguntar "Abdominais? Sim / Não".
 - Gravar cada alteração imediatamente.
 
-### Estatísticas (fase v3)
-- Grelha mensal (estilo calendário) com navegação entre meses. Cada dia com treino fica pintado: uma cor sólida para upper, outra para lower.
-- Total de treinos no mês face ao objetivo (4 por semana).
-- Gráfico de evolução por exercício (seletor de exercício):
-  - Por defeito: peso da melhor série de cada sessão (maior peso; em empate, mais reps).
-  - Alternativa: 1RM estimado pela fórmula de Epley, `kg * (1 + reps / 30)`, usando a melhor série da sessão.
+### Estatísticas (separador, `js/stats-screen.js`)
+Só contam treinos terminados. Sem nenhum, o separador mostra apenas um cartão a dizer que as estatísticas aparecem depois do primeiro treino. De cima para baixo:
+- **Mês à vista** ("‹ Dezembro de 2026 ›"): controla o resumo e o calendário. Abre no mês atual ao tocar no separador; ao voltar do detalhe de um treino fica no mesmo mês. Não passa do mês atual nem para antes do mês do primeiro treino.
+- **Resumo do mês** (`monthSummary` em `js/workouts.js`):
+  - Treinos feitos face ao objetivo do mês: 4 por cada 7 dias, arredondado (`monthGoal`: 16, 17 ou 18), com barra de progresso.
+  - Duração média ("—" sem treinos).
+  - Semanas perfeitas (4+ treinos, seg–dom). Cada semana conta no mês da sua quinta-feira (onde tem a maioria dos dias), por isso nunca conta em dois meses; a semana em curso só conta quando chegar aos 4.
+- **Calendário** seg–dom: dias com treino pintados com a cor do tipo (dois no mesmo dia: o último), dia atual com contorno. Fica fora de um cartão para cada dia medir ≥ 48 px num iPhone de 375 px. Tocar num dia com treino abre o detalhe do Histórico ("‹ Estatísticas" volta); com dois treinos no mesmo dia, pergunta qual (diálogo da app).
+- **Evolução por exercício:**
+  - Seletor (`<select>` nativo) só com os exercícios que têm registos: os do plano agrupados por tipo e pela ordem do plano, e no fim os que já saíram do plano ("Fora do plano").
+  - Gráfico de linha (cor de destaque, sem preenchimento nem animação). Por defeito: peso da melhor série de cada sessão (maior peso; em empate, mais reps). Alternativa ("1RM estimado"): fórmula de Epley, `kg * (1 + reps / 30)`, sobre a melhor série da sessão. Tocar em qualquer ponto mostra a data e a série.
+  - Com uma só sessão, mostra o valor em vez de um gráfico de um ponto.
+  - Por baixo, tabela com as sessões desse exercício (data e séries), da mais recente para a mais antiga.
 
 ### Histórico (separador)
 - Lista dos treinos terminados, do mais recente para o mais antigo, agrupada por mês: data e hora, tipo, duração, nº de exercícios e nº de recordes batidos. O treino a meio não aparece (está no ecrã principal).
@@ -146,11 +154,12 @@ Fluxo para começar um treino: Início → "Começar treino" → página de esco
   - Por exercício: o alvo, a sessão anterior desse exercício (a última **antes** deste treino) e as séries (kg × reps), cada uma comparada com a série com o mesmo número da sessão anterior: ↑ ↓ =. Compara-se o peso e, se for igual, as reps (24 × 6 depois de 22 × 8 é ↑). Sem série anterior, sem seta. Só o ↑ usa a cor de destaque.
   - Exercício com recorde: etiqueta "Recorde · +X kg" (mesma definição do ecrã principal).
 - **Editar séries** de um treino passado: campos de kg e reps (sem − / +), remover e acrescentar séries; aparecem todos os exercícios do plano, mesmo os não registados. Só grava com "Guardar"; séries sem peso ou sem reps não contam (a mesma regra do ecrã de treino).
-- **Apagar** um treino: sai logo do IndexedDB, a app volta à lista e mostra "Treino apagado · Desfazer" durante 6 s. Desfazer grava o mesmo registo outra vez. Sem diálogos.
+- O detalhe também abre a partir de um dia do calendário das Estatísticas; o botão de voltar leva ao ecrã de onde se veio.
+- **Apagar** um treino: sai logo do IndexedDB, a app volta ao ecrã de onde se veio (a lista do Histórico ou as Estatísticas) e mostra "Treino apagado · Desfazer" durante 6 s. Desfazer grava o mesmo registo outra vez. Sem diálogos.
 - No fundo, secção **"Cópia de segurança"**: total de treinos, Exportar / Importar em JSON e a versão da app em uso.
 
 ### Cálculos (`js/progress.js`)
-Sessão anterior, "sobe o peso", melhor série, recordes, comparação entre séries e resumo das reps estão em `js/progress.js`: só funções puras (sem DOM nem base de dados), usadas no treino, na pré-visualização, no ecrã principal e no Histórico, e para reaproveitar nas Estatísticas. Nada disto se guarda: calcula-se sempre a partir dos treinos, por isso editar ou apagar um treino atualiza tudo sozinho.
+Sessão anterior, "sobe o peso", melhor série, recordes, comparação entre séries, resumo das reps, sessões de um exercício (`exerciseHistory`) e 1RM estimado (`estimatedOneRepMax`) estão em `js/progress.js`: só funções puras (sem DOM nem base de dados), usadas no treino, na pré-visualização, no ecrã principal, no Histórico e nas Estatísticas. As regras de semanas e meses (streak, dias com treino, resumo do mês) estão em `js/workouts.js`. Nada disto se guarda: calcula-se sempre a partir dos treinos, por isso editar ou apagar um treino atualiza tudo sozinho.
 
 ## Fases
 
@@ -158,11 +167,11 @@ Trabalha uma fase de cada vez; não avances sem eu pedir.
 
 1. **v1:** ecrã principal, ecrã de treino, persistência em IndexedDB, exportar/importar JSON.
 2. **v2:** PWA instalável no iPhone (manifest com `display: standalone`, ícones, service worker com cache offline).
-3. **v3:** separador de estatísticas.
+3. **v3 (concluída):** separador de estatísticas (ver "Estatísticas").
 4. **v4:** sincronização com um repositório privado `gym-data` via API do GitHub (um ficheiro JSON por treino, token fine-grained guardado no dispositivo). Opcional, em Histórico → Sincronização (ver "Partilha").
    - **Apagar um treino tem de apagar também o ficheiro correspondente no `gym-data`** (senão volta na sincronização seguinte). Editar um treino atualiza o ficheiro. Atenção ao "Desfazer": só se apaga no `gym-data` depois de o aviso desaparecer, ou volta-se a criar o ficheiro ao desfazer.
 5. **v5:** edição do plano na app, guardada localmente; `plan.json` passa a ser só o plano inicial. Vem depois da v3, não depende da v4 e é obrigatória antes de partilhar a app.
-6. **v6:** biblioteca de exercícios (`exercises.json`, com os exercícios disponíveis e os seus `id` estáveis) e criação de treinos personalizados a partir de um subconjunto dela. Liga-se à v5: o plano passa a escolher exercícios da biblioteca.
+6. **v6 (adiada):** biblioteca de exercícios (`exercises.json`, com os exercícios disponíveis e os seus `id` estáveis) e criação de treinos personalizados a partir de um subconjunto dela. Liga-se à v5: o plano passa a escolher exercícios da biblioteca.
 
 ## PWA e cache offline (v2)
 

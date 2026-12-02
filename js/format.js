@@ -35,6 +35,16 @@ export function formatDate(iso) {
   return dateFormat.format(new Date(iso));
 }
 
+/**
+ * "2026-12-02T18:30:00.000Z" -> "02/12" (ou "02/12/26" com withYear),
+ * para o eixo do gráfico das Estatísticas.
+ */
+export function formatShortDate(iso, withYear = false) {
+  const d = new Date(iso);
+  const day = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+  return withYear ? `${day}/${String(d.getFullYear()).slice(-2)}` : day;
+}
+
 const longDateFormat = new Intl.DateTimeFormat('pt-PT', {
   weekday: 'long',
   day: 'numeric',
