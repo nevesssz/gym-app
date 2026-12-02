@@ -236,6 +236,13 @@ input:focus-visible {
   color: var(--muted);
 }
 
+.backup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 24px;
+}
+
 .row-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
