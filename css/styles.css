@@ -50,7 +50,8 @@
   --tap: 56px;
   --tabbar-height: 56px;
 
-  /* Margem de cima das páginas: a barra de estado do iPhone (0 no PC) + 16 px. */
+  /* Margem de cima das páginas: a barra de estado do iPhone (0 no PC) + 16 px.
+     Na app instalada é maior (ver "Margens seguras" mais abaixo). */
   --page-top: calc(var(--space-2) + env(safe-area-inset-top));
 }
 
@@ -84,15 +85,14 @@ main {
 /* ---------- Margens seguras na app instalada (iPhone) ---------- */
 
 /* A barra de estado é transparente (black-translucent) e a página desenha-se
-   por baixo dela. O iOS 26 escurece/desfoca essa zona e um pouco abaixo dela,
-   a não ser que encontre, logo abaixo da barra de estado, um elemento fixo,
-   opaco, da largura toda e com mais de 10 px de altura: aí pinta a zona com a
-   cor desse elemento.
-   Esta faixa é esse elemento. Vai do topo até onde começa o conteúdo
-   (--page-top, a margem de cima do <main>), por isso com a página no topo não
-   tapa nada; ao fazer scroll, o conteúdo passa por baixo dela.
-   - Não pode ter pointer-events: none (o iOS procura-a tocando nesse ponto).
-   - Não pôr no topo nada transparente nem com backdrop-filter. */
+   por baixo dela. Na app instalada, o iOS 26 desfoca/escurece a zona da barra
+   de estado e uns 40 pt abaixo dela, e não há CSS que o desligue (visto num
+   iPhone: nem uma faixa opaca por baixo chegou).
+   Solução: o conteúdo começa abaixo dessa zona (--page-top maior na app
+   instalada, ver abaixo) e esta faixa fixa e sólida tapa tudo o que fica
+   acima. Com a página no topo não tapa nada; ao fazer scroll, o conteúdo
+   desaparece por baixo dela em vez de passar pela zona desfocada.
+   Não pôr no topo nada transparente nem com backdrop-filter. */
 .status-bar-bg {
   position: fixed;
   top: 0;
@@ -114,6 +114,11 @@ main {
    mesmo quando ela cabe no ecrã (e depois voltava para cima). Só na app
    instalada; no Safari fica o comportamento normal do browser. */
 @media (display-mode: standalone) {
+  /* Conteúdo abaixo da zona que o iOS 26 desfoca (barra de estado + ~40 pt). */
+  :root {
+    --page-top: calc(var(--space-5) + env(safe-area-inset-top));
+  }
+
   html {
     min-height: min(100lvh, calc(100% + env(safe-area-inset-top)));
   }
@@ -415,7 +420,8 @@ body.with-tabbar main {
 
 #workout {
   /* Ocupa o ecrã todo para a navegação ficar sempre em baixo. */
-  min-height: calc(100dvh - 2 * var(--space-2) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  /* 100dvh menos as margens de cima e de baixo do <main>. */
+  min-height: calc(100dvh - var(--page-top) - var(--space-2) - env(safe-area-inset-bottom));
 }
 
 .wk-header {
