@@ -1,0 +1,97 @@
+# Gym Tracker — contexto do projeto
+
+App pessoal para registar treinos de ginásio. Um único utilizador (eu). Uso principal: iPhone, durante o treino. Secundário: PC, para consultar estatísticas.
+
+Estou a usar este projeto para aprender. No fim de cada tarefa, explica em poucas linhas o que mudaste e porquê.
+
+## Stack e restrições
+
+- HTML, CSS e JavaScript (ES modules), **sem build step e sem frameworks**.
+- Publicado no GitHub Pages a partir da raiz do repositório.
+- Persistência local em **IndexedDB** (wrapper pequeno escrito à mão, sem bibliotecas).
+- Gráficos (fase v3): Chart.js, **guardado localmente** em `lib/` (não por CDN) para funcionar offline.
+- **Não adicionar dependências nem ferramentas novas sem me perguntar primeiro.**
+- Mobile-first e responsivo; tem de funcionar também num browser de PC.
+- Interface em português de Portugal.
+
+## Design
+
+- Simples e funcional. Cores planas, **sem gradientes**, sem sombras exageradas, sem animações decorativas.
+- Tema escuro por defeito.
+- Alvos de toque grandes (mínimo 48 px); vai ser usado com as mãos suadas.
+- Uma ação principal por ecrã, bem visível.
+
+## Plano de treino
+
+O plano está em `plan.json` (fonte de verdade; não o dupliques no código). Split upper/lower, 4 treinos por semana.
+
+- Cada exercício tem `id` estável, `name`, `sets` (séries de trabalho), `repMin`, `repMax` e `step` (incremento de peso em kg).
+- As séries de aquecimento **não se registam**.
+- Todas as séries de trabalho vão até à falha.
+- Os abdominais são um item opcional no **fim do treino de lower**, registado apenas como feito / não feito.
+- Halteres: regista-se o peso de **um** haltere.
+
+## Modelo de dados
+
+Cada treino é um registo independente (preparado para mais tarde ser um ficheiro por treino no GitHub):
+
+```json
+{
+  "id": "2026-12-02T18:30:00.000Z",
+  "type": "upper",
+  "startedAt": "2026-12-02T18:30:00.000Z",
+  "endedAt": "2026-12-02T19:25:12.000Z",
+  "exercises": [
+    { "id": "incline-db-press", "sets": [ { "kg": 24, "reps": 8 }, { "kg": 24, "reps": 7 } ] }
+  ],
+  "abs": null
+}
+```
+
+- `abs`: `true`/`false` em treinos de lower, `null` em upper.
+- A duração calcula-se como `endedAt - startedAt`.
+- O treino **em curso** também fica gravado (com `endedAt: null`), para não se perder se a app fechar.
+
+## Funcionalidades
+
+### Ecrã principal
+- Botão grande "Começar treino" e escolha entre Upper e Lower.
+- Sugere o tipo oposto ao do último treino concluído, mas deixa escolher qualquer um.
+- Se houver um treino por terminar, oferece "Continuar treino".
+
+### Ecrã de treino
+- Cronómetro do treino no topo. **Calculado a partir de `startedAt`** (o iOS suspende a app com o ecrã bloqueado; não usar um contador incremental).
+- Mostra o exercício atual, o alvo (ex.: "2 × 6–8") e o **previous**: as séries da última sessão desse exercício, com a data.
+- Uma linha por série de trabalho, com peso e reps:
+  - Botões − / + para as reps (passo 1) e para o peso (passo = `step` do exercício).
+  - Valores **pré-preenchidos com os da última sessão** (ou vazios se for a primeira vez).
+  - Tocar no número abre a edição manual (teclado numérico; aceitar vírgula ou ponto decimal).
+- **Dupla progressão:** se na última sessão todas as séries chegaram a `repMax`, mostrar a indicação "sobe o peso".
+- Navegação: Anterior, Saltar, Próximo exercício. No último exercício o botão passa a "Terminar treino".
+- No lower, antes de terminar, perguntar "Abdominais? Sim / Não".
+- Gravar cada alteração imediatamente.
+
+### Estatísticas (fase v3)
+- Grelha mensal (estilo calendário) com navegação entre meses. Cada dia com treino fica pintado: uma cor sólida para upper, outra para lower.
+- Total de treinos no mês face ao objetivo (4 por semana).
+- Gráfico de evolução por exercício (seletor de exercício):
+  - Por defeito: peso da melhor série de cada sessão (maior peso; em empate, mais reps).
+  - Alternativa: 1RM estimado pela fórmula de Epley, `kg * (1 + reps / 30)`, usando a melhor série da sessão.
+
+### Dados
+- Botão para exportar todos os treinos em JSON (e importar), como backup.
+
+## Fases
+
+Trabalha uma fase de cada vez; não avances sem eu pedir.
+
+1. **v1:** ecrã principal, ecrã de treino, persistência em IndexedDB, exportar/importar JSON.
+2. **v2:** PWA instalável no iPhone (manifest com `display: standalone`, ícones, service worker com cache offline).
+3. **v3:** separador de estatísticas.
+4. **v4:** sincronização com um repositório privado `gym-data` via API do GitHub (um ficheiro JSON por treino, token fine-grained guardado no dispositivo).
+
+## Convenções
+
+- Commits pequenos, um por funcionalidade, com mensagens em português.
+- Código legível e comentado onde não for óbvio; prefiro clareza a abstrações.
+- Antes de uma alteração grande ou de mudar o modelo de dados, explica o plano e espera pela minha confirmação.
