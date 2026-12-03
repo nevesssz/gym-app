@@ -2,20 +2,19 @@
 // grelha de atividade e recordes recentes.
 
 import {
-  TYPE_LABELS,
   WEEKLY_GOAL,
   STREAK_MIN,
   getAllWorkouts,
   findActiveWorkout,
   computeStreak,
   trainedDays,
-  exerciseName,
+  workoutName,
   startOfWeek,
   discardWorkout,
   durationMs,
 } from './workouts.js';
 import { recentRecords, DEFAULT_VARIANT } from './progress.js';
-import { variantName } from './library.js';
+import { variantName, exerciseName } from './library.js';
 import {
   formatDate,
   formatLongDate,
@@ -46,7 +45,7 @@ const LOGO_SVG = `
 
 /**
  * Desenha o ecrã principal.
- * `onStart()` abre a página de escolha (Upper / Lower).
+ * `onStart()` abre a página de escolha (os treinos guardados).
  * `onOpenWorkout(workout)` abre o ecrã de treino (para continuar um a meio).
  */
 export async function renderHome({ onStart, onOpenWorkout }) {
@@ -121,7 +120,7 @@ function activeHtml(workout) {
     <div class="card">
       <p class="caption">Treino por terminar</p>
       <p>
-        <span class="tag">${TYPE_LABELS[workout.type]}</span>
+        <span class="tag">${escapeHtml(workoutName(workout))}</span>
         começou ${formatDate(workout.startedAt)} às
         <span class="tabular">${formatTime(workout.startedAt)}</span>
       </p>
@@ -149,11 +148,11 @@ function activityCardHtml(days, now) {
       // Dias que ainda não chegaram: ficam vazios (AAAA-MM-DD compara-se como texto).
       cells += '<span class="future"></span>';
     } else {
-      const type = days.get(key); // 'upper', 'lower' ou undefined
-      if (type) trained++;
-      const classes = [type, key === today ? 'today' : ''].filter(Boolean).join(' ');
-      const label = type ? `${formatDate(day)} · ${TYPE_LABELS[type]}` : formatDate(day);
-      cells += `<span class="${classes}" title="${label}"></span>`;
+      const names = days.get(key); // ex.: "Upper" ou "Upper e Lower"; undefined sem treino
+      if (names) trained++;
+      const classes = [names ? 'trained' : '', key === today ? 'today' : ''].filter(Boolean).join(' ');
+      const label = names ? `${formatDate(day)} · ${names}` : formatDate(day);
+      cells += `<span class="${classes}" title="${escapeHtml(label)}"></span>`;
     }
     day.setDate(day.getDate() + 1);
   }
@@ -170,8 +169,7 @@ function activityCardHtml(days, now) {
         ${cells}
       </div>
       <div class="legend caption" aria-hidden="true">
-        <span><i class="swatch upper"></i>${TYPE_LABELS.upper}</span>
-        <span><i class="swatch lower"></i>${TYPE_LABELS.lower}</span>
+        <span><i class="swatch trained"></i>Treino</span>
         <span><i class="swatch today"></i>Hoje</span>
       </div>
     </div>`;

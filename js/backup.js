@@ -1,19 +1,21 @@
-// Cópia de segurança: exportar os treinos e a biblioteca de exercícios para
-// um ficheiro JSON e importá-los de volta.
+// Cópia de segurança: exportar os treinos feitos, os treinos guardados e a
+// biblioteca de exercícios para um ficheiro JSON e importá-los de volta.
 //
-// Formato do ficheiro (versão 2):
-// { "app": "gym-tracker", "version": 2, "exportedAt": "...",
+// Formato do ficheiro (versão 3):
+// { "app": "gym-tracker", "version": 3, "exportedAt": "...",
 //   "library": { "muscles": [ ... ], "exercises": [ ... ] },
+//   "routines": [ ... ],
 //   "workouts": [ ... ] }
 //
-// A versão 1 (antes das variantes) não tinha "library": continua a importar,
-// só com os treinos.
+// Versões anteriores continuam a importar: a 2 não tinha "routines" e a 1
+// (antes das variantes) também não tinha "library".
 
 import { getAllWorkouts } from './workouts.js';
 import { getLibrary } from './library.js';
+import { getRoutines } from './routines.js';
 import { todayStamp } from './format.js';
 
-const FORMAT_VERSION = 2;
+const FORMAT_VERSION = 3;
 
 /**
  * Exporta todos os treinos e a biblioteca. Devolve quantos treinos foram
@@ -26,7 +28,8 @@ export async function exportWorkouts() {
     version: FORMAT_VERSION,
     exportedAt: new Date().toISOString(),
     library: getLibrary(),
-    workouts, // tal como estão guardados (os antigos ficam sem "variant")
+    routines: getRoutines(),
+    workouts, // tal como estão guardados (os antigos ficam sem "variant" e com "type")
   };
   const fileName = `delta-${todayStamp()}.json`;
   const file = new File([JSON.stringify(data, null, 2)], fileName, { type: 'application/json' });
@@ -62,8 +65,8 @@ function download(file) {
 
 /**
  * Lê e valida um ficheiro de cópia de segurança.
- * Devolve { workouts, library } (library = null nos ficheiros sem
- * biblioteca), ou lança um erro com uma mensagem legível.
+ * Devolve { workouts, library, routines } (library / routines = null nos
+ * ficheiros que não os têm), ou lança um erro com uma mensagem legível.
  */
 export async function readBackupFile(file) {
   let data;
@@ -92,7 +95,17 @@ export async function readBackupFile(file) {
     library = cleanLibrary(data.library);
   }
 
-  return { workouts, library };
+  let routines = null;
+  if (!Array.isArray(data) && data.routines !== undefined) {
+    if (!Array.isArray(data.routines)) throw new Error('A lista de treinos guardados é inválida.');
+    routines = data.routines.map((routine, i) => {
+      const problem = findRoutineProblem(routine);
+      if (problem) throw new Error(`Treino guardado n.º ${i + 1}: ${problem}.`);
+      return cleanRoutine(routine);
+    });
+  }
+
+  return { workouts, library, routines };
 }
 
 // ---------- Treinos ----------
@@ -100,11 +113,20 @@ export async function readBackupFile(file) {
 const isDate = (value) => typeof value === 'string' && !Number.isNaN(Date.parse(value));
 const isText = (value) => typeof value === 'string' && value !== '';
 
-/** Verifica se um treino segue o modelo de dados. Devolve o problema, ou null. */
+/**
+ * Verifica se um treino segue o modelo de dados. Devolve o problema, ou null.
+ * Os treinos novos têm "routine" (o que foi planeado); os de antes dos
+ * treinos guardados têm "type" ('upper' / 'lower').
+ */
 function findProblem(w) {
   if (!w || typeof w !== 'object') return 'não é um objeto';
   if (!isDate(w.id)) return 'id inválido';
-  if (w.type !== 'upper' && w.type !== 'lower') return 'tipo inválido';
+  if (w.routine !== undefined) {
+    const problem = findRoutineProblem(w.routine, { withTargets: true });
+    if (problem) return `treino planeado: ${problem}`;
+  } else if (w.type !== 'upper' && w.type !== 'lower') {
+    return 'tipo inválido';
+  }
   if (!isDate(w.startedAt)) return 'startedAt inválido';
   if (w.endedAt !== null && !isDate(w.endedAt)) return 'endedAt inválido';
   if (!Array.isArray(w.exercises)) return 'falta a lista de exercícios';
@@ -124,12 +146,13 @@ function findProblem(w) {
 
 /**
  * Copia só os campos do modelo (ignora qualquer campo a mais no ficheiro).
- * "variant" só é copiado se existir: um treino antigo fica como estava.
+ * "variant" e "type" só são copiados se existirem: um treino antigo fica
+ * como estava.
  */
 function cleanWorkout(w) {
   return {
     id: w.id,
-    type: w.type,
+    ...(w.routine !== undefined ? { routine: cleanRoutine(w.routine) } : { type: w.type }),
     startedAt: w.startedAt,
     endedAt: w.endedAt,
     exercises: w.exercises.map((e) => ({
@@ -141,10 +164,45 @@ function cleanWorkout(w) {
   };
 }
 
-// ---------- Biblioteca ----------
+// ---------- Treinos guardados ----------
 
 const isPositive = (value) => Number.isFinite(value) && value > 0;
 const isCount = (value) => Number.isInteger(value) && value > 0;
+
+/**
+ * Verifica um treino guardado ({ id, name, abs, exercises: [{ id, sets?,
+ * repMin?, repMax? }] }). `withTargets`: o alvo tem de estar todo escrito
+ * (o "routine" de um treino feito). Devolve o problema, ou null.
+ */
+function findRoutineProblem(r, { withTargets = false } = {}) {
+  if (!r || typeof r !== 'object') return 'não é um objeto';
+  if (!isText(r.id) || !isText(r.name)) return 'id ou nome inválido';
+  if (typeof r.abs !== 'boolean') return 'abs inválido';
+  if (!Array.isArray(r.exercises)) return 'falta a lista de exercícios';
+  for (const e of r.exercises) {
+    if (!isText(e?.id)) return 'exercício inválido';
+    for (const key of ['sets', 'repMin', 'repMax']) {
+      if (withTargets ? !isCount(e[key]) : e[key] !== undefined && !isCount(e[key])) {
+        return `alvo inválido em "${e.id}"`;
+      }
+    }
+    if (e.repMin !== undefined && e.repMax !== undefined && e.repMax < e.repMin) {
+      return `alvo inválido em "${e.id}"`;
+    }
+  }
+  return null;
+}
+
+function cleanRoutine(r) {
+  return {
+    id: r.id,
+    name: r.name,
+    abs: r.abs,
+    exercises: r.exercises.map((e) => pick(e, ['id', 'sets', 'repMin', 'repMax'])),
+  };
+}
+
+// ---------- Biblioteca ----------
 
 /** Verifica se a biblioteca segue o modelo (ver exercises.json). Devolve o problema, ou null. */
 function findLibraryProblem(lib) {

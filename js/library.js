@@ -134,6 +134,43 @@ export function libraryExercise(id) {
   return library.exercises.find((e) => e.id === id) ?? null;
 }
 
+/** Nome de um exercício (o próprio id, se não estiver na biblioteca). */
+export function exerciseName(id) {
+  return libraryExercise(id)?.name ?? id;
+}
+
+/** Grupos musculares, pela ordem da biblioteca: [{ id, name }]. */
+export function getMuscles() {
+  return library.muscles;
+}
+
+/**
+ * Exercícios que se podem pôr num treino, pela ordem da biblioteca. Os
+ * itens "feito / não feito" (os abdominais) ficam de fora: num treino são
+ * um interruptor à parte.
+ */
+export function trainableExercises() {
+  return library.exercises.filter((e) => e.type !== 'done');
+}
+
+/** Campos do alvo de um exercício num treino. */
+export const TARGET_KEYS = ['sets', 'repMin', 'repMax'];
+
+/**
+ * Exercício com o alvo de um treino, pronto para os ecrãs:
+ * { id, name, muscle, step, sets, repMin, repMax }.
+ * `entry` é { id, sets?, repMin?, repMax? }: o que faltar vem da biblioteca.
+ * Sem a lista de variantes, que se lê sempre com variantsOf (podem ser
+ * criadas a meio de um treino). Um exercício que não esteja na biblioteca
+ * aparece com o id como nome.
+ */
+export function withTarget(entry) {
+  const exercise = libraryExercise(entry.id) ?? { id: entry.id, name: entry.id, step: 1, sets: 1, repMin: 1, repMax: 1 };
+  const { variants, ...fields } = exercise;
+  for (const key of TARGET_KEYS) if (entry[key] !== undefined) fields[key] = entry[key];
+  return fields;
+}
+
 /**
  * Variantes de um exercício: [{ id, name, step? }]. Um exercício sem
  * variantes (ou fora da biblioteca) tem só a padrão.
@@ -174,7 +211,7 @@ export async function addVariant(exerciseId, { name, step }) {
   if (!exercise) throw new Error(`O exercício "${exerciseId}" não está na biblioteca.`);
 
   const variants = withDefaultVariant(structuredClone(exercise.variants ?? []));
-  const variant = { id: uniqueId(slugify(name), variants), name };
+  const variant = { id: uniqueId(slugify(name, 'variante'), variants), name };
   if (step !== undefined && step !== exercise.step) variant.step = step;
   variants.push(variant);
 
@@ -187,15 +224,32 @@ export async function addVariant(exerciseId, { name, step }) {
   return variant;
 }
 
+/**
+ * Cria um exercício na biblioteca e grava-a. O id vem do nome e nunca muda
+ * (os treinos referem o exercício por ele). Devolve o exercício criado.
+ */
+export async function addExercise({ name, muscle, step, sets, repMin, repMax }) {
+  const exercise = { id: uniqueId(slugify(name, 'exercicio'), library.exercises), name, muscle, step, sets, repMin, repMax };
+  const next = { ...library, exercises: [...library.exercises, exercise] };
+  await saveLibrary(next);
+  library = next;
+  return exercise;
+}
+
 /** "Ginásio Norte" -> "ginasio-norte" (sem acentos, só letras, números e hífenes). */
-function slugify(name) {
-  const slug = name
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '') // tira os acentos
-    .toLowerCase()
+function slugify(name, fallback) {
+  const slug = normalizeText(name)
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return slug || 'variante';
+  return slug || fallback;
+}
+
+/** Texto sem acentos e em minúsculas, para comparar e pesquisar ("Bíceps" -> "biceps"). */
+export function normalizeText(text) {
+  return text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '') // tira os acentos
+    .toLowerCase();
 }
 
 /** O id, ou id-2, id-3, … se já existir na lista. */

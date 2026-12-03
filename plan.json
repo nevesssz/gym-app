@@ -1,19 +1,30 @@
 {
-  "upper": [
-    { "id": "incline-db-press" },
-    { "id": "cable-chest-fly" },
-    { "id": "seated-row" },
-    { "id": "upper-back-row" },
-    { "id": "triceps-pushdown" },
-    { "id": "overhead-triceps" },
-    { "id": "cable-biceps-curl" },
-    { "id": "db-lateral-raise" }
-  ],
-  "lower": [
-    { "id": "leg-press" },
-    { "id": "leg-extension" },
-    { "id": "hamstring-curl" },
-    { "id": "hip-adduction" }
-  ],
-  "lowerOptional": { "id": "abs" }
+  "routines": [
+    {
+      "id": "upper",
+      "name": "Upper",
+      "abs": false,
+      "exercises": [
+        { "id": "incline-db-press" },
+        { "id": "cable-chest-fly" },
+        { "id": "seated-row" },
+        { "id": "upper-back-row" },
+        { "id": "triceps-pushdown" },
+        { "id": "overhead-triceps" },
+        { "id": "cable-biceps-curl" },
+        { "id": "db-lateral-raise" }
+      ]
+    },
+    {
+      "id": "lower",
+      "name": "Lower",
+      "abs": true,
+      "exercises": [
+        { "id": "leg-press" },
+        { "id": "leg-extension" },
+        { "id": "hamstring-curl" },
+        { "id": "hip-adduction" }
+      ]
+    }
+  ]
 }

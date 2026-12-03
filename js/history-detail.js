@@ -7,11 +7,8 @@
 // A comparação e os recordes são sempre com a mesma variante do exercício.
 
 import {
-  TYPE_LABELS,
-  exercisesFor,
-  optionalFor,
-  findExercise,
-  exerciseName,
+  workoutName,
+  workoutExercises,
   getAllWorkouts,
   saveWorkout,
   deleteWorkout,
@@ -28,7 +25,7 @@ import {
   repRangeSummary,
   countSets,
 } from './progress.js';
-import { variantsOf, hasVariants, variantName } from './library.js';
+import { variantsOf, hasVariants, variantName, exerciseName, libraryExercise, withTarget } from './library.js';
 import {
   formatLongDate,
   formatDate,
@@ -95,13 +92,24 @@ function dateLine(workout) {
   return `${date} · <span class="tabular">${formatTime(workout.startedAt)}</span>`;
 }
 
+/**
+ * Exercícios planeados no treino, com o alvo que tinham quando foi feito:
+ * devolve uma função id -> exercício. Um exercício registado que não estava
+ * planeado usa o alvo da biblioteca; fora da biblioteca, null (sem alvo).
+ */
+function plannedLookup(workout) {
+  const planned = new Map(workoutExercises(workout).map((e) => [e.id, e]));
+  return (id) => planned.get(id) ?? (libraryExercise(id) ? withTarget({ id }) : null);
+}
+
 // ---------- Ver ----------
 
 function renderView(workouts, index) {
   const workout = workouts[index];
   const records = recordsByWorkout(workouts).get(workout.id) ?? [];
   const totalSets = countSets(workout);
-  const reps = repRangeSummary(workout, findExercise);
+  const exerciseFor = plannedLookup(workout);
+  const reps = repRangeSummary(workout, exerciseFor);
 
   const summary = [formatMinutes(durationMs(workout)), plural(totalSets, 'série', 'séries')];
   if (records.length > 0) {
@@ -112,9 +120,10 @@ function renderView(workouts, index) {
     totalSets > 0
       ? `<p class="caption tabular">Reps: ${reps.below} abaixo · ${reps.within} dentro · ${reps.above} acima do intervalo</p>`
       : '';
+  // abs é null nos treinos sem abdominais no fim.
   const absLine =
-    workout.type === 'lower' && workout.abs !== null
-      ? `<p class="caption">${escapeHtml(optionalFor('lower')?.name ?? 'Abdominais')}: ${workout.abs ? 'sim' : 'não'}</p>`
+    workout.abs !== null
+      ? `<p class="caption">${escapeHtml(exerciseName('abs'))}: ${workout.abs ? 'sim' : 'não'}</p>`
       : '';
 
   // A sessão anterior de cada exercício é a última ANTES deste treino
@@ -126,6 +135,7 @@ function renderView(workouts, index) {
             const variant = variantOf(entry);
             return exerciseHtml(
               entry,
+              exerciseFor(entry.id),
               findPrevious(workouts, entry.id, variant, index),
               records.find((r) => r.exerciseId === entry.id && r.variant === variant),
             );
@@ -136,7 +146,7 @@ function renderView(workouts, index) {
   section.innerHTML = `
     <header class="screen-head">
       <button class="btn-ghost back" id="detail-back">${state.backLabel}</button>
-      <h1 class="title">${TYPE_LABELS[workout.type]}</h1>
+      <h1 class="title">${escapeHtml(workoutName(workout))}</h1>
       <p class="caption">${dateLine(workout)}</p>
     </header>
     <div class="card">
@@ -175,13 +185,13 @@ function variantLabel(exerciseId, variant) {
   return hasVariants(exerciseId) || variant !== DEFAULT_VARIANT ? variantName(exerciseId, variant) : '';
 }
 
-/** "3 × 6–8" (o alvo do plano, ou o da biblioteca), ou '' se não houver. */
+/** "3 × 6–8" (o alvo no treino, ou o da biblioteca), ou '' se não houver. */
 function targetText(exercise) {
   return exercise?.repMax ? `${exercise.sets} × ${exercise.repMin}–${exercise.repMax}` : '';
 }
 
-function exerciseHtml(entry, previous, record) {
-  const exercise = findExercise(entry.id); // null se não estiver no plano nem na biblioteca
+/** `exercise`: o exercício com o alvo (plannedLookup), ou null. */
+function exerciseHtml(entry, exercise, previous, record) {
   // Ex.: "Be-Fit · 3 × 6–8"
   const target = [variantLabel(entry.id, variantOf(entry)), targetText(exercise)]
     .filter(Boolean)
@@ -221,27 +231,28 @@ function exerciseHtml(entry, previous, record) {
 
 // ---------- Editar ----------
 // Campos simples (sem − / +): não se está a meio do treino. Mostra todos os
-// exercícios do plano, mesmo os que não foram registados, para se poder
-// acrescentar um que ficou esquecido. Só grava ao carregar em "Guardar".
+// exercícios planeados nesse treino, mesmo os que não foram registados, para
+// se poder acrescentar um que ficou esquecido. Só grava ao carregar em "Guardar".
 
 function renderEdit(workouts, index) {
   const workout = workouts[index];
-  const planIds = exercisesFor(workout.type).map((e) => e.id);
-  // Exercícios registados que já não estão no plano também aparecem.
-  const extraIds = workout.exercises.map((e) => e.id).filter((id) => !planIds.includes(id));
-  const blocks = [...planIds, ...extraIds]
+  const exerciseFor = plannedLookup(workout);
+  const plannedIds = workoutExercises(workout).map((e) => e.id);
+  // Exercícios registados que não estavam planeados também aparecem.
+  const extraIds = workout.exercises.map((e) => e.id).filter((id) => !plannedIds.includes(id));
+  const blocks = [...plannedIds, ...extraIds]
     .map((id) => {
       const entry = workout.exercises.find((e) => e.id === id);
       // Exercício que não foi registado: a variante usada antes deste treino.
       const variant = entry ? variantOf(entry) : lastUsedVariant(workouts, id, index);
-      return editExerciseHtml(id, entry, variant);
+      return editExerciseHtml(id, exerciseFor(id), entry, variant);
     })
     .join('');
 
   section.innerHTML = `
     <header class="screen-head">
       <h1 class="title">Editar séries</h1>
-      <p class="caption">${TYPE_LABELS[workout.type]} · ${dateLine(workout)}</p>
+      <p class="caption">${escapeHtml(workoutName(workout))} · ${dateLine(workout)}</p>
     </header>
     <p class="caption">Séries sem peso ou sem reps não são guardadas.</p>
     <div class="edit-form">${blocks}</div>
@@ -268,8 +279,8 @@ function renderEdit(workouts, index) {
   section.querySelector('#edit-save').addEventListener('click', () => save(workout));
 }
 
-function editExerciseHtml(id, entry, variant) {
-  const target = targetText(findExercise(id));
+function editExerciseHtml(id, exercise, entry, variant) {
+  const target = targetText(exercise);
   const rows = (entry?.sets ?? []).map(editRowHtml).join('');
 
   return `

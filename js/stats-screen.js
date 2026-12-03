@@ -1,19 +1,11 @@
 // Separador Estatísticas (v3), de cima para baixo:
 //  1. o mês à vista (‹ ›) e o resumo desse mês;
-//  2. o calendário do mês: dias com treino na cor do tipo; tocar abre o detalhe;
+//  2. o calendário do mês: dias com treino na cor de destaque; tocar abre o detalhe;
 //  3. a evolução por exercício (e por variante, se tiver várias): gráfico
 //     (Chart.js) e tabela das sessões.
 // Os cálculos vêm de workouts.js e progress.js; aqui só se desenha.
 
-import {
-  TYPE_LABELS,
-  WEEKLY_GOAL,
-  getAllWorkouts,
-  exercisesFor,
-  exerciseName,
-  workoutsByDay,
-  monthSummary,
-} from './workouts.js';
+import { WEEKLY_GOAL, getAllWorkouts, workoutName, workoutsByDay, monthSummary } from './workouts.js';
 import {
   DEFAULT_VARIANT,
   exerciseHistory,
@@ -22,7 +14,7 @@ import {
   lastUsedVariant,
   estimatedOneRepMax,
 } from './progress.js';
-import { variantsOf, variantName } from './library.js';
+import { getLibrary, getMuscles, libraryExercise, exerciseName, variantsOf, variantName } from './library.js';
 import {
   formatMonth,
   formatDate,
@@ -200,11 +192,10 @@ function calendarHtml(byDay) {
     const list = byDay.get(key);
     const todayClass = key === today ? ' today' : '';
     if (list) {
-      // Com dois treinos no mesmo dia, a cor é a do último (como na grelha do Início).
-      const types = list.map((w) => TYPE_LABELS[w.type]).join(' e ');
+      const names = list.map(workoutName).join(' e ');
       cells += `
-        <button class="cal-day ${list.at(-1).type}${todayClass}" data-day="${key}"
-                aria-label="${formatDate(date)}: ${types}"><span>${day}</span></button>`;
+        <button class="cal-day trained${todayClass}" data-day="${key}"
+                aria-label="${escapeHtml(`${formatDate(date)}: ${names}`)}"><span>${day}</span></button>`;
     } else {
       cells += `<span class="cal-day${todayClass}"><span>${day}</span></span>`;
     }
@@ -213,8 +204,7 @@ function calendarHtml(byDay) {
   return `
     <div class="calendar tabular">${cells}</div>
     <div class="legend caption" aria-hidden="true">
-      <span><i class="swatch upper"></i>${TYPE_LABELS.upper}</span>
-      <span><i class="swatch lower"></i>${TYPE_LABELS.lower}</span>
+      <span><i class="swatch trained"></i>Treino</span>
       <span><i class="swatch today"></i>Hoje</span>
     </div>`;
 }
@@ -226,7 +216,7 @@ async function openDay(list) {
     id = await ask(
       'Qual dos treinos?',
       [
-        ...list.map((w) => ({ label: `${TYPE_LABELS[w.type]} · ${formatTime(w.startedAt)}`, value: w.id })),
+        ...list.map((w) => ({ label: `${workoutName(w)} · ${formatTime(w.startedAt)}`, value: w.id })),
         { label: 'Cancelar', value: '' },
       ],
       formatDate(list[0].startedAt),
@@ -239,27 +229,29 @@ async function openDay(list) {
 // ---------- Evolução por exercício ----------
 
 /**
- * Exercícios para o seletor, só os que têm registos: os do plano agrupados
- * por tipo e pela ordem do plano; no fim, os que já saíram do plano.
+ * Exercícios para o seletor, só os que têm registos, agrupados por grupo
+ * muscular e pela ordem da biblioteca (um exercício pode estar em vários
+ * treinos guardados, por isso não se agrupa por treino). No fim, "Outros":
+ * os de um grupo que não existe ou que não estão na biblioteca.
  */
 function exerciseGroups() {
   const withHistory = exercisesWithHistory(workouts);
-  const groups = [];
-  const inPlan = new Set();
+  const muscles = getMuscles();
+  const known = new Set(muscles.map((m) => m.id));
+  const item = (e) => ({ id: e.id, name: e.name });
 
-  for (const [type, label] of Object.entries(TYPE_LABELS)) {
-    const exercises = exercisesFor(type);
-    for (const e of exercises) inPlan.add(e.id);
-    const items = exercises.filter((e) => withHistory.has(e.id)).map((e) => ({ id: e.id, name: e.name }));
-    if (items.length > 0) groups.push({ label, items });
-  }
-
+  const groups = muscles.map((m) => ({
+    label: m.name,
+    items: getLibrary()
+      .exercises.filter((e) => e.muscle === m.id && withHistory.has(e.id))
+      .map(item),
+  }));
   const others = [...withHistory]
-    .filter((id) => !inPlan.has(id))
+    .filter((id) => !known.has(libraryExercise(id)?.muscle))
     .map((id) => ({ id, name: exerciseName(id) }));
-  if (others.length > 0) groups.push({ label: 'Fora do plano', items: others });
+  groups.push({ label: 'Outros', items: others });
 
-  return groups;
+  return groups.filter((g) => g.items.length > 0);
 }
 
 function drawExercise() {
@@ -277,7 +269,7 @@ function drawExercise() {
 
   const options = groups
     .map((g) => `
-      <optgroup label="${g.label}">
+      <optgroup label="${escapeHtml(g.label)}">
         ${g.items.map((item) => `
           <option value="${escapeHtml(item.id)}" ${item.id === state.exerciseId ? 'selected' : ''}>
             ${escapeHtml(item.name)}

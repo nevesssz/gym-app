@@ -3,9 +3,8 @@
 
 import * as db from './db.js';
 import { dateStamp } from './format.js';
-import { libraryExercise } from './library.js';
-
-export const TYPE_LABELS = { upper: 'Upper', lower: 'Lower' };
+import { withTarget } from './library.js';
+import { findRoutine, snapshotOf } from './routines.js';
 
 /** Objetivo semanal de treinos (ver CLAUDE.md: 4 por semana). */
 export const WEEKLY_GOAL = 4;
@@ -13,78 +12,43 @@ export const WEEKLY_GOAL = 4;
 /** Mínimo de treinos numa semana para a streak continuar (ver CLAUDE.md). */
 export const STREAK_MIN = 3;
 
-// ---------- Plano ----------
-// O plan.json só diz que exercícios entram em cada treino, pela ordem:
-// { "id": "leg-press" }, com sets / repMin / repMax opcionais para mudar o
-// alvo nesse treino. O nome, o incremento e os valores por defeito vêm da
-// biblioteca (library.js).
+// ---------- O que estava planeado num treino feito ----------
+// Os registos novos guardam em `routine` uma cópia do treino que se fez
+// (nome, exercícios e alvo de cada um). Os de antes dos treinos
+// personalizados só têm `type` ('upper' / 'lower'): o resto deduz-se daí, ao
+// ler. Esses registos nunca são reescritos.
 
-let plan = null;
+/** Nomes dos treinos de antes dos treinos personalizados (registos com "type"). */
+const LEGACY_NAMES = { upper: 'Upper', lower: 'Lower' };
 
-/** Lê o plan.json (a fonte de verdade do plano de treino). */
-export async function loadPlan() {
-  // 'no-cache' = o browser confirma sempre com o servidor se há versão nova.
-  const response = await fetch('plan.json', { cache: 'no-cache' });
-  if (!response.ok) throw new Error(`plan.json: HTTP ${response.status}`);
-  plan = await response.json();
-  return plan;
+/** Id do treino guardado de onde veio um treino feito ('upper' / 'lower' nos antigos). */
+export function routineIdOf(workout) {
+  return workout.routine?.id ?? workout.type;
 }
 
 /**
- * Confirma que todos os exercícios do plano existem na biblioteca. Corre no
- * arranque, depois de loadPlan() e loadLibrary(), para um erro no plan.json
- * aparecer logo (e não a meio de um treino).
+ * O que estava planeado num treino feito:
+ * { id, name, abs, exercises: [{ id, sets, repMin, repMax }] }.
+ * Nos registos antigos (só com "type"): o nome "Upper" / "Lower", os
+ * abdominais só no lower e os exercícios do treino guardado com o mesmo id
+ * (ou, se já não existir, os que foram registados).
  */
-export function checkPlan() {
-  const entries = [...plan.upper, ...plan.lower, plan.lowerOptional].filter(Boolean);
-  for (const entry of entries) {
-    if (!libraryExercise(entry.id)) {
-      throw new Error(`o plan.json refere "${entry.id}", que não existe na biblioteca (exercises.json).`);
-    }
-  }
+export function routineOf(workout) {
+  if (workout.routine) return workout.routine;
+  const type = workout.type;
+  const saved = findRoutine(type);
+  const entries = saved ? saved.exercises : workout.exercises.map((e) => ({ id: e.id }));
+  return snapshotOf({ id: type, name: LEGACY_NAMES[type] ?? type, abs: type === 'lower' }, entries);
 }
 
-/**
- * Exercício da biblioteca sem a lista de variantes. As variantes leem-se
- * sempre da biblioteca (variantsOf), porque podem ser criadas a meio de um
- * treino e uma cópia guardada aqui ficaria desatualizada.
- */
-function exerciseFields(exercise) {
-  const { variants, ...fields } = exercise;
-  return fields;
+/** Nome do treino feito (o do dia em que foi feito). */
+export function workoutName(workout) {
+  return workout.routine?.name ?? LEGACY_NAMES[workout.type] ?? workout.type;
 }
 
-/** Entrada do plano + exercício da biblioteca: { id, name, step, sets, repMin, repMax, ... }. */
-function resolve(entry) {
-  return { ...exerciseFields(libraryExercise(entry.id)), ...entry };
-}
-
-/** Lista de exercícios de um tipo de treino ('upper' ou 'lower'), pela ordem do plano. */
-export function exercisesFor(type) {
-  return plan[type].map(resolve);
-}
-
-/** Item opcional no fim do treino (os abdominais no lower), ou null. */
-export function optionalFor(type) {
-  return type === 'lower' && plan.lowerOptional ? resolve(plan.lowerOptional) : null;
-}
-
-/**
- * Exercício a partir do id: o do plano (com o alvo do plano) ou, se já não
- * estiver no plano, o da biblioteca. null se não estiver em nenhum.
- */
-export function findExercise(id) {
-  for (const type of Object.keys(TYPE_LABELS)) {
-    const exercise = exercisesFor(type).find((e) => e.id === id);
-    if (exercise) return exercise;
-  }
-  const exercise = libraryExercise(id);
-  return exercise ? exerciseFields(exercise) : null;
-}
-
-/** Nome de um exercício a partir do id (o próprio id, se não estiver na biblioteca). */
-export function exerciseName(id) {
-  return findExercise(id)?.name ?? id;
+/** Exercícios planeados num treino feito, com nome e alvo, pela ordem: [{ id, name, step, sets, repMin, repMax, ... }]. */
+export function workoutExercises(workout) {
+  return routineOf(workout).exercises.map(withTarget);
 }
 
 // ---------- Consultas (funções puras sobre a lista de treinos) ----------
@@ -103,21 +67,9 @@ export function findActiveWorkout(workouts) {
   return workouts.findLast((w) => w.endedAt === null) ?? null;
 }
 
-/** Último treino concluído, ou null. */
-export function findLastCompleted(workouts) {
-  return workouts.findLast((w) => w.endedAt !== null) ?? null;
-}
-
-/** Último treino concluído de um tipo ('upper' ou 'lower'), ou null. */
-export function findLastOfType(workouts, type) {
-  return workouts.findLast((w) => w.endedAt !== null && w.type === type) ?? null;
-}
-
-/** Sugere o tipo oposto ao do último treino concluído (Upper se não houver). */
-export function suggestType(workouts) {
-  const last = findLastCompleted(workouts);
-  if (!last) return 'upper';
-  return last.type === 'upper' ? 'lower' : 'upper';
+/** Último treino concluído a partir de um treino guardado, ou null. */
+export function findLastOfRoutine(workouts, routineId) {
+  return workouts.findLast((w) => w.endedAt !== null && routineIdOf(w) === routineId) ?? null;
 }
 
 /** Segunda-feira às 00:00 (hora local) da semana de `date`. */
@@ -198,13 +150,12 @@ export function workoutsByDay(workouts) {
 }
 
 /**
- * Dias com treino terminado, para a grelha de atividade e o calendário:
- * Map de "AAAA-MM-DD" para o tipo do treino. Com dois treinos no mesmo dia
- * fica o tipo do último.
+ * Dias com treino terminado, para a grelha de atividade: Map de
+ * "AAAA-MM-DD" para os nomes dos treinos desse dia (ex.: "Upper e Lower").
  */
 export function trainedDays(workouts) {
   const days = new Map();
-  for (const [key, list] of workoutsByDay(workouts)) days.set(key, list.at(-1).type);
+  for (const [key, list] of workoutsByDay(workouts)) days.set(key, list.map(workoutName).join(' e '));
   return days;
 }
 
@@ -284,9 +235,10 @@ export function setExerciseSets(workout, exerciseId, variant, rows) {
   const exercises = workout.exercises.filter((e) => e.id !== exerciseId);
   if (sets.length > 0) exercises.push({ id: exerciseId, variant, sets });
 
-  // Mantém os exercícios pela ordem do plano.
-  const order = exercisesFor(workout.type).map((e) => e.id);
-  exercises.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  // Mantém os exercícios pela ordem do treino (os que não estão nele, no fim).
+  const order = routineOf(workout).exercises.map((e) => e.id);
+  const position = (e) => (order.includes(e.id) ? order.indexOf(e.id) : order.length);
+  exercises.sort((a, b) => position(a) - position(b));
   workout.exercises = exercises;
 }
 
@@ -304,11 +256,15 @@ export function durationMs(workout) {
 
 // ---------- Gravação ----------
 
-export async function createWorkout(type) {
+/**
+ * Começa um treino. `routine` é a cópia do que fica planeado (snapshotOf em
+ * routines.js): o treino guardado, ou a lista alterada só para esta vez.
+ */
+export async function createWorkout(routine) {
   const now = new Date().toISOString();
   const workout = {
     id: now,
-    type,
+    routine,
     startedAt: now,
     endedAt: null,
     exercises: [],
@@ -322,10 +278,10 @@ export function saveWorkout(workout) {
   return db.put('workouts', workout);
 }
 
-/** `abs`: true/false nos treinos de lower; ignorado (fica null) em upper. */
+/** `abs`: true/false se o treino tinha os abdominais no fim; senão fica null. */
 export async function finishWorkout(workout, abs) {
   workout.endedAt = new Date().toISOString();
-  workout.abs = workout.type === 'lower' ? abs : null;
+  workout.abs = routineOf(workout).abs ? abs : null;
   await db.put('workouts', workout);
   await db.remove('meta', 'activeExercise');
 }

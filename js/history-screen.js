@@ -1,12 +1,13 @@
 // Separador "Histórico": lista dos treinos terminados (do mais recente para
 // o mais antigo, por mês) e, no fundo, a cópia de segurança.
 
-import { TYPE_LABELS, getAllWorkouts, importWorkouts, durationMs } from './workouts.js';
+import { workoutName, getAllWorkouts, importWorkouts, durationMs } from './workouts.js';
 import { recordsByWorkout } from './progress.js';
-import { formatDate, formatTime, formatMinutes, formatMonth } from './format.js';
+import { formatDate, formatTime, formatMinutes, formatMonth, escapeHtml } from './format.js';
 import { ask, tell } from './dialog.js';
 import { exportWorkouts, readBackupFile } from './backup.js';
 import { importLibrary } from './library.js';
+import { importRoutines } from './routines.js';
 import { getAppVersion } from './pwa.js';
 
 const section = document.getElementById('history');
@@ -78,7 +79,7 @@ function itemHtml(w, recordCount) {
         <span class="secondary tabular">${formatMinutes(durationMs(w))}</span>
       </span>
       <span class="caption">
-        <span class="tag">${TYPE_LABELS[w.type]}</span>
+        <span class="tag">${escapeHtml(workoutName(w))}</span>
         ${exercisesText}${recordsText}
       </span>
     </button>`;
@@ -92,7 +93,7 @@ function backupHtml(total) {
       <h2 class="caption month-head">Cópia de segurança</h2>
       <div class="card">
         <p>${plural(total, 'treino', 'treinos')}, guardados só neste dispositivo.</p>
-        <p class="secondary">Exporta de vez em quando para teres uma cópia de segurança. A cópia inclui a biblioteca de exercícios (com as variantes que criaste).</p>
+        <p class="secondary">Exporta de vez em quando para teres uma cópia de segurança. A cópia inclui os treinos guardados e a biblioteca de exercícios (com o que criaste na app).</p>
         <div class="actions">
           <button class="btn" id="export">Exportar</button>
           <button class="btn" id="import">Importar</button>
@@ -125,14 +126,14 @@ function setupImport({ onOpen }) {
     fileInput.value = ''; // permite escolher o mesmo ficheiro outra vez
     if (!file) return;
 
-    let workouts, library;
+    let workouts, library, routines;
     try {
-      ({ workouts, library } = await readBackupFile(file));
+      ({ workouts, library, routines } = await readBackupFile(file));
     } catch (error) {
       tell('Ficheiro inválido', error.message);
       return;
     }
-    if (workouts.length === 0 && !library) {
+    if (workouts.length === 0 && !library && !routines) {
       tell('O ficheiro não tem treinos.');
       return;
     }
@@ -140,12 +141,16 @@ function setupImport({ onOpen }) {
     const count = plural(workouts.length, 'treino', 'treinos');
     let detail =
       'Os treinos com a mesma data de início são substituídos pelos do ficheiro. Os outros ficam como estão.';
+    if (routines) {
+      detail +=
+        ' Os treinos guardados do ficheiro juntam-se aos deste dispositivo: nada é apagado e, nos repetidos, ganha o ficheiro.';
+    }
     if (library) {
       detail +=
         ' A biblioteca de exercícios do ficheiro junta-se à deste dispositivo: nada é apagado e, nos exercícios e variantes repetidos, ganha o ficheiro.';
     }
     const answer = await ask(
-      workouts.length > 0 ? `Importar ${count}?` : 'Importar a biblioteca de exercícios?',
+      workouts.length > 0 ? `Importar ${count}?` : 'Importar a cópia de segurança?',
       [
         { label: 'Importar', value: 'import', primary: true },
         { label: 'Cancelar', value: '' },
@@ -155,9 +160,10 @@ function setupImport({ onOpen }) {
     if (answer !== 'import') return;
 
     try {
-      // Primeiro a biblioteca (não apaga nada), para os treinos importados
-      // já encontrarem as suas variantes.
+      // Primeiro a biblioteca (não apaga nada), para os treinos guardados e
+      // os treinos feitos já encontrarem os seus exercícios e variantes.
       if (library) await importLibrary(library);
+      if (routines) await importRoutines(routines);
       await importWorkouts(workouts);
     } catch (error) {
       console.error(error);
@@ -165,9 +171,7 @@ function setupImport({ onOpen }) {
       return;
     }
     await tell(
-      workouts.length > 0
-        ? `${count} importado${workouts.length === 1 ? '' : 's'}.`
-        : 'Biblioteca de exercícios importada.',
+      workouts.length > 0 ? `${count} importado${workouts.length === 1 ? '' : 's'}.` : 'Cópia de segurança importada.',
     );
     await renderHistory({ onOpen }); // atualiza a lista e o total
   });

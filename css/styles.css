@@ -19,10 +19,9 @@
   --color-accent-pressed: #8fcf24;
   --color-on-accent: #1a2e05; /* texto em cima do destaque */
 
-  /* Cores de dados (grelha de atividade e calendário) */
-  --color-upper: var(--color-accent);
-  --color-lower: #d4d4d8;
-  --color-on-lower: var(--color-bg); /* texto em cima de um dia de lower */
+  /* Dias com treino (grelha de atividade e calendário): a cor de destaque,
+     com --color-on-accent por cima. */
+  --color-trained: var(--color-accent);
 
   /* Espaçamento: escala de 8 px */
   --space-half: 4px; /* só dentro de controlos compactos (ex.: − valor +) */
@@ -275,7 +274,7 @@ input:focus-visible {
   font-weight: var(--weight-bold);
 }
 
-/* Etiqueta em destaque (ex.: "Sugerido"). */
+/* Etiqueta em destaque (ex.: "Recorde · +2,5 kg"). */
 .tag-accent {
   background: var(--color-accent);
   color: var(--color-on-accent);
@@ -409,14 +408,9 @@ input:focus-visible {
   background: var(--color-raised);
 }
 
-.activity .upper,
-.swatch.upper {
-  background: var(--color-upper);
-}
-
-.activity .lower,
-.swatch.lower {
-  background: var(--color-lower);
+.activity .trained,
+.swatch.trained {
+  background: var(--color-trained);
 }
 
 /* Dias que ainda não chegaram (resto da semana atual). */
@@ -425,9 +419,8 @@ input:focus-visible {
 }
 
 /* Hoje: contorno por fora, na cor do texto. Por fora porque fica sempre em
-   cima do fundo escuro do cartão (por dentro não se via num dia de lower,
-   que é cinzento claro); na cor do texto porque o destaque não se via num
-   dia de upper. Ocupa 3 dos 4 px do intervalo entre quadrados. */
+   cima do fundo escuro do cartão; na cor do texto porque o destaque não se
+   via num dia com treino. Ocupa 3 dos 4 px do intervalo entre quadrados. */
 .activity .today,
 .swatch.today {
   outline: 2px solid var(--color-text);
@@ -492,7 +485,7 @@ input:focus-visible {
   background: var(--color-raised);
 }
 
-/* ---------- Página de escolha (Upper / Lower) ---------- */
+/* ---------- Página de escolha (os treinos guardados) ---------- */
 
 .choices {
   display: flex;
@@ -516,12 +509,190 @@ input:focus-visible {
   font-weight: var(--weight-bold);
 }
 
+/* ---------- Ecrãs com barra própria em baixo ---------- */
+
+/* Ocupam o ecrã todo para a barra (Começar treino, Guardar, …) ficar sempre
+   em baixo, mesmo com pouco conteúdo. Não têm barra de separadores.
+   100dvh menos as margens de cima e de baixo do <main>. */
+#preview,
+#editor,
+#picker,
+#workout {
+  min-height: calc(100dvh - var(--page-top) - var(--space-2) - env(safe-area-inset-bottom));
+}
+
+/* ---------- Lista de um treino com ↑ ↓ × (editor, pré-visualização) ---------- */
+
+.routine-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Nome e alvo à esquerda; ↑ ↓ × à direita. */
+.routine-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.routine-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-half);
+}
+
+/* ↑ ↓ × : controlo compacto, por isso usa --space-half. */
+.routine-actions {
+  display: grid;
+  grid-template-columns: repeat(3, var(--tap-min));
+  gap: var(--space-half);
+}
+
+/* Séries × reps de um exercício no editor: toca-se para as mudar. */
+.routine-target {
+  min-height: var(--tap-min);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-raised);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+.routine-target:active {
+  background: var(--color-pressed);
+}
+
+/* Ex.: ↑ no primeiro exercício. Fica no lugar (a fila não salta), apagado. */
+.step:disabled {
+  background: none;
+  color: var(--color-line);
+  cursor: default;
+}
+
+/* Mensagem de erro de um formulário fora de um diálogo (ex.: nome repetido).
+   Como .dialog-error: sem cor de estado, a negrito; vazia, não ocupa espaço. */
+.form-error {
+  font-weight: var(--weight-bold);
+}
+
+.form-error:empty {
+  display: none;
+}
+
+/* Campos lado a lado (ex.: Séries | Reps mín. | Reps máx.). */
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+/* ---------- Seletor de exercícios ---------- */
+
+/* A pesquisa fica presa no topo ao fazer scroll, logo abaixo da faixa da
+   barra de estado. Fundo sólido (nada transparente no topo). */
+.picker-search {
+  position: sticky;
+  top: var(--page-top);
+  z-index: 5;
+  padding-bottom: var(--space-1);
+  background: var(--color-bg);
+}
+
+.pick-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.pick-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+
+/* Um exercício: nome à esquerda, marca de escolhido à direita. */
+.pick-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  text-align: left;
+}
+
+.pick-item:active {
+  background: var(--color-raised);
+}
+
+/* Já está no treino: aparece, mas não se escolhe. */
+.pick-item:disabled {
+  color: var(--color-text-2);
+  cursor: default;
+}
+
+.pick-item:disabled:active {
+  background: var(--color-surface);
+}
+
+.pick-check {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-raised);
+  color: transparent;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+}
+
+.pick-item[aria-pressed="true"] .pick-check {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
 /* ---------- Pré-visualização do treino ---------- */
 
-/* Ocupa o ecrã todo para o "Começar treino" ficar sempre em baixo
-   (como o ecrã de treino; aqui também não há barra de separadores). */
-#preview {
-  min-height: calc(100dvh - var(--page-top) - var(--space-2) - env(safe-area-inset-bottom));
+/* "Alterar lista" à esquerda, "Editar treino" à direita. */
+.preview-tools {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-1);
+  margin: 0 calc(-1 * var(--space-1));
+}
+
+/* "Lista alterada para este treino · Repor" */
+.preview-changed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.preview-changed[hidden] {
+  display: none;
+}
+
+.preview-changed .btn-ghost {
+  margin-right: calc(-1 * var(--space-1));
 }
 
 .preview-list {
@@ -722,19 +893,13 @@ input:focus-visible {
   font-size: var(--text-sm);
 }
 
-.cal-day.upper > span {
-  background: var(--color-upper);
+.cal-day.trained > span {
+  background: var(--color-trained);
   color: var(--color-on-accent);
   font-weight: var(--weight-bold);
 }
 
-.cal-day.lower > span {
-  background: var(--color-lower);
-  color: var(--color-on-lower);
-  font-weight: var(--weight-bold);
-}
-
-.cal-day.upper:active > span {
+.cal-day.trained:active > span {
   background: var(--color-accent-pressed);
 }
 
@@ -744,7 +909,7 @@ input:focus-visible {
   outline-offset: 1px;
 }
 
-.cal-day.today:not(.upper, .lower) > span {
+.cal-day.today:not(.trained) > span {
   color: var(--color-text);
   font-weight: var(--weight-bold);
 }
@@ -753,6 +918,12 @@ input:focus-visible {
    iPhone), com o aspeto dos campos de texto e uma seta desenhada à parte. */
 .select-wrap {
   position: relative;
+  display: block; /* também quando é um <span> dentro de um <label> */
+}
+
+/* O atributo hidden tem de ganhar ao display:block acima. */
+.select-wrap[hidden] {
+  display: none;
 }
 
 .select-wrap::after {
@@ -939,12 +1110,6 @@ body.with-tabbar main {
 
 /* ---------- Ecrã de treino ---------- */
 
-#workout {
-  /* Ocupa o ecrã todo para a navegação ficar sempre em baixo. */
-  /* 100dvh menos as margens de cima e de baixo do <main>. */
-  min-height: calc(100dvh - var(--page-top) - var(--space-2) - env(safe-area-inset-bottom));
-}
-
 .wk-header {
   display: flex;
   align-items: center;
@@ -953,7 +1118,25 @@ body.with-tabbar main {
 }
 
 .wk-header .btn-ghost {
+  flex-shrink: 0;
   margin-left: calc(-1 * var(--space-1));
+}
+
+/* "Nome do treino · 3/8": um nome comprido corta-se com "…"; o contador fica
+   sempre à vista. */
+.wk-progress {
+  display: flex;
+  min-width: 0;
+  white-space: pre; /* mantém o espaço antes do "·" */
+}
+
+.wk-progress > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wk-progress > :last-child {
+  flex-shrink: 0;
 }
 
 .timer {
@@ -1160,6 +1343,9 @@ dialog form {
   color: var(--color-text);
   font-family: var(--font);
   font-size: var(--text-md); /* ≥ 16 px: o iOS não faz zoom */
+  /* Sem o aspeto próprio do sistema (ex.: o campo de pesquisa do iOS). */
+  appearance: none;
+  -webkit-appearance: none;
 }
 
 .text-input::placeholder {

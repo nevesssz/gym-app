@@ -1,11 +1,14 @@
 // Arranque da app, separadores e mudança entre ecrãs.
 
 import { openDB } from './db.js';
-import { loadPlan, checkPlan, saveWorkout } from './workouts.js';
+import { saveWorkout } from './workouts.js';
 import { loadLibrary } from './library.js';
+import { loadRoutines, findRoutine, restoreRoutine } from './routines.js';
 import { renderHome } from './home.js';
 import { renderChoose } from './choose-screen.js';
 import { renderPreview } from './preview-screen.js';
+import { renderEditor } from './routine-editor.js';
+import { renderPicker } from './exercise-picker.js';
 import { openWorkout } from './workout-screen.js';
 import { renderStats } from './stats-screen.js';
 import { renderHistory } from './history-screen.js';
@@ -20,6 +23,8 @@ const screens = {
   home: document.getElementById('home'),
   choose: document.getElementById('choose'),
   preview: document.getElementById('preview'),
+  editor: document.getElementById('editor'),
+  picker: document.getElementById('picker'),
   workout: document.getElementById('workout'),
   stats: document.getElementById('stats'),
   history: document.getElementById('history'),
@@ -34,8 +39,9 @@ const parentTab = { choose: 'home', preview: 'home', detail: 'history' };
 let toastScreen = null;
 
 // Ecrãs com a sua própria barra em baixo, onde a barra de separadores sai:
-// o treino (Anterior / Saltar / Próximo) e a pré-visualização (Começar treino).
-const withoutTabbar = ['workout', 'preview'];
+// o treino (Anterior / Saltar / Próximo), a pré-visualização (Começar
+// treino), o editor de treinos e o seletor de exercícios (Cancelar / ...).
+const withoutTabbar = ['workout', 'preview', 'editor', 'picker'];
 
 /** Mostra um ecrã e esconde os outros. */
 function showScreen(name) {
@@ -84,16 +90,66 @@ async function goHome() {
   showScreen('home');
 }
 
-/** Página de escolha (Upper / Lower), aberta pelo botão "Começar treino". */
+/** Página de escolha (os treinos guardados), aberta pelo botão "Começar treino". */
 async function goChoose() {
-  await renderChoose({ onSelect: goPreview, onBack: goHome });
+  await renderChoose({ onSelect: goPreview, onNew: () => goEditor(null, 'choose'), onBack: goHome });
   showScreen('choose');
 }
 
-/** Pré-visualização de um tipo de treino, antes de o começar. */
-async function goPreview(type) {
-  await renderPreview(type, { onStart: goWorkout, onContinue: goWorkout, onBack: goChoose });
+/** Pré-visualização de um treino guardado, antes de o começar. */
+async function goPreview(routineId) {
+  await renderPreview(findRoutine(routineId), {
+    onStart: goWorkout,
+    onContinue: goWorkout,
+    onBack: goChoose,
+    onEdit: () => goEditor(routineId, 'preview'),
+    pick: (excluded) => pickExercises(excluded, 'preview'),
+  });
   showScreen('preview');
+}
+
+/**
+ * Editor de treinos: `routineId` null cria um novo. `from` é o ecrã de onde
+ * se veio ('choose' ou 'preview'): "Cancelar" volta lá tal como estava;
+ * depois de gravar, volta lá redesenhado.
+ */
+function goEditor(routineId, from) {
+  renderEditor(routineId ? findRoutine(routineId) : null, {
+    onSaved: (routine) => (from === 'preview' ? goPreview(routine.id) : goChoose()),
+    onCancel: () => showScreen(from),
+    onDeleted: routineDeleted,
+    pick: (excluded) => pickExercises(excluded, 'editor'),
+  });
+  showScreen('editor');
+}
+
+/**
+ * Seletor de exercícios, aberto pelo editor ou pela pré-visualização.
+ * Devolve os ids escolhidos (ou null) e regressa a `returnTo` sem o
+ * redesenhar: o que lá estava (nome escrito, lista alterada) fica.
+ */
+function pickExercises(excluded, returnTo) {
+  return new Promise((resolve) => {
+    const finish = (ids) => {
+      showScreen(returnTo);
+      resolve(ids);
+    };
+    renderPicker({ excluded, onDone: finish, onCancel: () => finish(null) });
+    showScreen('picker');
+  });
+}
+
+/** Depois de apagar um treino guardado: volta à escolha e mostra "Desfazer". */
+async function routineDeleted(deleted) {
+  toastScreen = 'choose';
+  await goChoose();
+  showToast('Treino apagado', {
+    actionLabel: 'Desfazer',
+    onAction: async () => {
+      await restoreRoutine(deleted);
+      if (currentScreen === 'choose') await goChoose();
+    },
+  });
 }
 
 async function goWorkout(workout) {
@@ -162,10 +218,12 @@ tabbar.addEventListener('click', (event) => {
 
 async function start() {
   try {
-    // A biblioteca de exercícios vem do IndexedDB (e do exercises.json);
-    // o plano refere os exercícios da biblioteca pelo id.
-    await Promise.all([loadPlan(), openDB().then(loadLibrary)]);
-    checkPlan();
+    // A biblioteca de exercícios vem do IndexedDB (e do exercises.json).
+    // Os treinos guardados vêm depois: na primeira vez são criados a partir
+    // do plan.json, que refere os exercícios da biblioteca pelo id.
+    await openDB();
+    await loadLibrary();
+    await loadRoutines();
   } catch (error) {
     console.error(error);
     statusEl.textContent = `Não foi possível arrancar a app: ${error.message}`;

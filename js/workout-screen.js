@@ -9,9 +9,9 @@
 //    os da variante escolhida (os pesos não se comparam entre variantes).
 
 import {
-  TYPE_LABELS,
-  exercisesFor,
-  optionalFor,
+  routineOf,
+  workoutName,
+  workoutExercises,
   getAllWorkouts,
   initialRows,
   setExerciseSets,
@@ -21,7 +21,7 @@ import {
   setActiveIndex,
 } from './workouts.js';
 import { findPrevious, shouldIncrease, variantOf, lastUsedVariant } from './progress.js';
-import { variantsOf, stepFor, addVariant } from './library.js';
+import { variantsOf, stepFor, addVariant, exerciseName } from './library.js';
 import {
   formatDuration,
   formatDate,
@@ -40,7 +40,7 @@ let state = null;
 // {
 //   workout,    registo do treino em curso (é este objeto que se grava)
 //   history,    os outros treinos (para o "previous"), sem o atual
-//   exercises,  lista de exercícios do plano para este tipo de treino
+//   exercises,  exercícios planeados neste treino, pela ordem e com o alvo
 //   index,      exercício atual
 //   variant,    variante do exercício atual
 //   chosen,     variantes escolhidas no seletor e ainda sem séries: { exerciseId: variant }
@@ -52,7 +52,9 @@ let state = null;
 /** Abre o ecrã de treino para `workout`. */
 export async function openWorkout(workout, { onExit }) {
   const all = await getAllWorkouts();
-  const exercises = exercisesFor(workout.type);
+  // A lista guardada no próprio treino quando começou (treinos antigos: a
+  // do treino guardado com o mesmo id, ver routineOf).
+  const exercises = workoutExercises(workout);
   const savedIndex = await getActiveIndex(workout.id);
 
   state = {
@@ -70,7 +72,7 @@ export async function openWorkout(workout, { onExit }) {
   section.innerHTML = `
     <header class="wk-header">
       <button class="btn-ghost" id="wk-home">‹ Sair</button>
-      <span class="tag tabular" id="wk-progress"></span>
+      <span class="tag tabular wk-progress"><span id="wk-name"></span><span id="wk-count"></span></span>
       <span class="timer tabular" id="wk-timer" aria-label="Duração do treino">00:00</span>
     </header>
     <div class="wk-body" id="wk-body"></div>
@@ -170,9 +172,9 @@ function renderExercise() {
   `;
   refreshInputs();
 
-  // Etiqueta "Upper · 3/8" no topo
-  section.querySelector('#wk-progress').textContent =
-    `${TYPE_LABELS[state.workout.type]} · ${state.index + 1}/${state.exercises.length}`;
+  // Etiqueta "Upper · 3/8" no topo (um nome comprido corta-se; o contador fica).
+  section.querySelector('#wk-name').textContent = workoutName(state.workout);
+  section.querySelector('#wk-count').textContent = ` · ${state.index + 1}/${state.exercises.length}`;
 
   // Botões de navegação
   section.querySelector('#wk-prev').disabled = state.index === 0;
@@ -429,9 +431,9 @@ function skip() {
 async function finish() {
   let abs = null;
 
-  if (state.workout.type === 'lower') {
-    // Os abdominais (item opcional do lower) vêm do plano.
-    const answer = await ask(`${optionalFor('lower')?.name ?? 'Abdominais'}?`, [
+  if (routineOf(state.workout).abs) {
+    // Treino com os abdominais no fim (opcionais): feito / não feito.
+    const answer = await ask(`${exerciseName('abs')}?`, [
       { label: 'Sim', value: 'yes' },
       { label: 'Não', value: 'no' },
       { label: 'Voltar ao treino', value: '' },
