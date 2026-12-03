@@ -9,10 +9,10 @@
 //  4. Ao ativar, apaga as caches das versões anteriores.
 //
 // REGRA: sempre que se publica uma alteração a qualquer ficheiro da app
-// (incluindo plan.json), sobe-se CACHE_VERSION. É essa mudança neste
-// ficheiro que faz o browser instalar a versão nova.
+// (incluindo plan.json e exercises.json), sobe-se CACHE_VERSION. É essa
+// mudança neste ficheiro que faz o browser instalar a versão nova.
 
-const CACHE_VERSION = 'v9';
+const CACHE_VERSION = 'v10';
 // O prefixo ficou com o nome antigo da app ("Gym Tracker"): mudá-lo deixaria
 // a cache v1 por apagar no iPhone.
 const CACHE_PREFIX = 'gym-tracker-';
@@ -25,6 +25,7 @@ const APP_FILES = [
   'index.html',
   'manifest.webmanifest',
   'plan.json',
+  'exercises.json',
   'css/styles.css',
   'js/app.js',
   'js/backup.js',
@@ -35,6 +36,7 @@ const APP_FILES = [
   'js/history-detail.js',
   'js/history-screen.js',
   'js/home.js',
+  'js/library.js',
   'js/preview-screen.js',
   'js/progress.js',
   'js/pwa.js',

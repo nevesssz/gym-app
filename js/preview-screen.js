@@ -1,20 +1,21 @@
 // Pré-visualização de um treino, antes de o começar: os exercícios por
 // ordem, com o alvo e o peso da última sessão.
 //
-// Os exercícios vêm sempre do plano (exercisesFor / getPlan), para a futura
-// edição do plano na app (v5) funcionar sem mudanças aqui.
+// Os exercícios vêm sempre do plano (exercisesFor / optionalFor), para a
+// futura edição do plano na app (v5) funcionar sem mudanças aqui.
 
 import {
   TYPE_LABELS,
-  getPlan,
   exercisesFor,
+  optionalFor,
   getAllWorkouts,
   findActiveWorkout,
   findLastOfType,
   createWorkout,
   discardWorkout,
 } from './workouts.js';
-import { findPrevious, shouldIncrease, bestSet } from './progress.js';
+import { findPrevious, shouldIncrease, bestSet, lastUsedVariant } from './progress.js';
+import { hasVariants, variantName } from './library.js';
 import { formatKg, formatRelativeDay, formatTime, escapeHtml } from './format.js';
 import { ask } from './dialog.js';
 
@@ -32,13 +33,18 @@ export async function renderPreview(type, { onStart, onContinue, onBack }) {
   const completed = workouts.filter((w) => w.endedAt !== null);
   const exercises = exercisesFor(type);
   const last = findLastOfType(workouts, type);
-  const optional = type === 'lower' ? getPlan().lowerOptional : null;
+  const optional = optionalFor(type);
 
   const countText = exercises.length === 1 ? '1 exercício' : `${exercises.length} exercícios`;
   const lastText = last ? `Última vez ${formatRelativeDay(last.startedAt)}` : 'Ainda não feito';
 
+  // Em cada exercício, a variante que vai ficar escolhida no treino (a da
+  // última sessão) e o previous dessa variante.
   const rows = exercises
-    .map((exercise, i) => exerciseRowHtml(exercise, i + 1, findPrevious(completed, exercise.id)))
+    .map((exercise, i) => {
+      const variant = lastUsedVariant(completed, exercise.id);
+      return exerciseRowHtml(exercise, i + 1, variant, findPrevious(completed, exercise.id, variant));
+    })
     .join('');
   const optionalRow = optional
     ? `<li class="preview-item">
@@ -99,12 +105,14 @@ export async function renderPreview(type, { onStart, onContinue, onBack }) {
   });
 }
 
-function exerciseRowHtml(exercise, number, previous) {
+function exerciseRowHtml(exercise, number, variant, previous) {
   // Peso da última sessão: o maior (a melhor série), ou "—" se nunca foi feito.
   const kg = previous ? `${formatKg(bestSet(previous.sets).kg)} kg` : '—';
   const increase = shouldIncrease(previous, exercise)
     ? '<span class="increase caption">↑ Sobe o peso</span>'
     : '';
+  // Nome da variante só nos exercícios que têm várias.
+  const variantText = hasVariants(exercise.id) ? ` · ${escapeHtml(variantName(exercise.id, variant))}` : '';
 
   return `
     <li class="preview-item">
@@ -112,7 +120,7 @@ function exerciseRowHtml(exercise, number, previous) {
       <span class="preview-name">${escapeHtml(exercise.name)}</span>
       <span class="preview-kg tabular">${kg}</span>
       <span></span>
-      <span class="caption tabular">${exercise.sets} × ${exercise.repMin}–${exercise.repMax}</span>
+      <span class="caption tabular">${exercise.sets} × ${exercise.repMin}–${exercise.repMax}${variantText}</span>
       ${increase}
     </li>`;
 }

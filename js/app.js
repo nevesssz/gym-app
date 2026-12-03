@@ -1,7 +1,8 @@
 // Arranque da app, separadores e mudança entre ecrãs.
 
 import { openDB } from './db.js';
-import { loadPlan, saveWorkout } from './workouts.js';
+import { loadPlan, checkPlan, saveWorkout } from './workouts.js';
+import { loadLibrary } from './library.js';
 import { renderHome } from './home.js';
 import { renderChoose } from './choose-screen.js';
 import { renderPreview } from './preview-screen.js';
@@ -161,7 +162,10 @@ tabbar.addEventListener('click', (event) => {
 
 async function start() {
   try {
-    await Promise.all([loadPlan(), openDB()]);
+    // A biblioteca de exercícios vem do IndexedDB (e do exercises.json);
+    // o plano refere os exercícios da biblioteca pelo id.
+    await Promise.all([loadPlan(), openDB().then(loadLibrary)]);
+    checkPlan();
   } catch (error) {
     console.error(error);
     statusEl.textContent = `Não foi possível arrancar a app: ${error.message}`;

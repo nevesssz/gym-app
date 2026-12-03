@@ -23,6 +23,7 @@ O repositório é **público** (GitHub Pages): tudo o que for commitado fica vis
 - **Nunca commitar tokens, credenciais nem exports de dados** (ex.: as cópias `delta-AAAA-MM-DD.json` da secção "Cópia de segurança" do Histórico).
 - O token da sincronização (v4) fica só no dispositivo, guardado pela app; nunca no código, em `plan.json` nem noutro ficheiro do repositório.
 - Os treinos vivem no IndexedDB do dispositivo (e, na v4, no repositório privado `gym-data`), nunca neste repositório.
+- `exercises.json` e `plan.json` são públicos (incluem, por exemplo, nomes de ginásios nas variantes). As variantes e outras alterações feitas na app ficam só no IndexedDB do dispositivo.
 - Se alguma coisa sensível chegar a ser commitada, apagá-la num commit novo não chega (fica no histórico): o token tem de ser revogado.
 
 ## Partilha
@@ -57,12 +58,26 @@ Tudo está definido em variáveis no topo de `css/styles.css`. **Não usar cores
 - **Componentes:** `.btn` (secundário), `.btn-primary` (no máximo um por ecrã), `.btn-ghost`, `.card` (com `.card-head` para título + valor), `.card-button` (cartão inteiro tocável), `.tag` / `.tag-accent`, `.accent-text`, `.week-bar` (marcadores), `.bottom-bar` (barra fixa em baixo com a ação do ecrã; `.bottom-bar-tabbar` quando há barra de separadores), `.toast` (aviso com "Desfazer"), `.segmented` / `.segment`, `.select` (dentro de `.select-wrap`, que desenha a seta), `.progress` (barra de progresso), `.month-nav` (‹ mês ›), `.calendar` / `.cal-day`, `.caption`, `.title`.
 - **Navegação:** barra de separadores fixa em baixo (Treino, Estatísticas, Histórico), que respeita a margem segura do iPhone. Fica escondida no ecrã de treino e na pré-visualização, que têm a sua própria barra em baixo. Nos sub-ecrãs (página de escolha, detalhe de um treino) fica visível, com o separador de onde vieram ativo, e há um "‹ Voltar" / "‹ Histórico" / "‹ Estatísticas" no topo.
 
+## Biblioteca de exercícios (`js/library.js`)
+
+- `exercises.json` é a **semente** da biblioteca: grupos musculares (`muscles`: `id`, `name`) e exercícios (`exercises`).
+- Cada exercício tem `id`, `name`, `muscle`, `step` (incremento de peso em kg), os valores por defeito `sets` (séries de trabalho), `repMin`, `repMax` e, opcionalmente, `variants` (`[{ id, name, step? }]`). Os abdominais têm `"type": "done"` (feito / não feito, sem peso).
+- A biblioteca vive no IndexedDB (store `meta`, chave `library`), para se poder alterar na app (nesta fase: criar variantes). No primeiro arranque copia-se o `exercises.json`; nos seguintes acrescentam-se só os `id` novos (exercícios, grupos musculares, variantes). **O que está no dispositivo nunca é alterado nem apagado pela semente.**
+- **Os `id` dos exercícios são estáveis e nunca mudam.** Os treinos guardados (e, na v4, os ficheiros do `gym-data`) referem os exercícios pelo `id`: mudá-lo separava o histórico desse exercício (previous, recordes, evolução). Para mudar o nome, muda-se só `name`; um exercício novo leva um `id` novo.
+
+### Variantes
+- Variante = o mesmo exercício noutro ginásio ou noutro conjunto de cabos. **Os pesos não são comparáveis entre variantes.**
+- A variante `padrao` ("Padrão") existe sempre: um exercício sem `variants` só tem essa; quando tem `variants`, a `padrao` está sempre na lista.
+- Os `id` das variantes também são estáveis. Uma variante criada na app leva um `id` tirado do nome ("Ginásio Norte" → `ginasio-norte`; repetido → `-2`).
+- Uma variante pode ter `step` próprio (outra máquina, outros incrementos); sem ele usa-se o do exercício (`stepFor`).
+- Previous, pré-preenchimento, "sobe o peso", recordes e gráficos são **sempre calculados por (exercício, variante)**.
+
 ## Plano de treino
 
 O plano está em `plan.json` (fonte de verdade; não o dupliques no código). Split upper/lower, 4 treinos por semana. A partir da v5 passa a ser só o plano inicial (ver "Partilha").
 
-- Cada exercício tem `id`, `name`, `sets` (séries de trabalho), `repMin`, `repMax` e `step` (incremento de peso em kg).
-- **Os `id` dos exercícios são estáveis e nunca mudam.** Os treinos guardados (e, na v4, os ficheiros do `gym-data`) referem os exercícios pelo `id`: mudá-lo separava o histórico desse exercício (previous, recordes, evolução). Para mudar o nome, muda-se só `name`; um exercício novo leva um `id` novo.
+- Cada entrada só refere um exercício da biblioteca: `{ "id": "leg-press" }`, pela ordem do treino. Pode ter `sets`, `repMin` e `repMax` para mudar o alvo nesse treino; o nome, o `step` e as variantes vêm sempre da biblioteca. `lowerOptional` (`{ "id": "abs" }`) é o item opcional do lower.
+- `exercisesFor(type)` e `optionalFor(type)` devolvem os exercícios já completos (biblioteca + plano). No arranque, `checkPlan()` confirma que todos os `id` do plano existem na biblioteca.
 - As séries de aquecimento **não se registam**.
 - Todas as séries de trabalho vão até à falha.
 - Os abdominais são um item opcional no **fim do treino de lower**, registado apenas como feito / não feito.
@@ -79,12 +94,14 @@ Cada treino é um registo independente (preparado para mais tarde ser um ficheir
   "startedAt": "2026-12-02T18:30:00.000Z",
   "endedAt": "2026-12-02T19:25:12.000Z",
   "exercises": [
-    { "id": "incline-db-press", "sets": [ { "kg": 24, "reps": 8 }, { "kg": 24, "reps": 7 } ] }
+    { "id": "incline-db-press", "variant": "padrao", "sets": [ { "kg": 24, "reps": 8 }, { "kg": 24, "reps": 7 } ] }
   ],
   "abs": null
 }
 ```
 
+- `variant`: o `id` da variante em que o exercício foi feito. Os registos novos gravam-no sempre. **Os registos de antes das variantes não o têm e contam como `padrao`**: a regra aplica-se ao ler (`variantOf` em `js/progress.js`), e os treinos guardados nunca são reescritos para o acrescentar. Um treino antigo só ganha o campo se for editado no Histórico.
+- Cada exercício aparece no máximo uma vez por treino, com uma variante.
 - `abs`: `true`/`false` em treinos de lower, `null` em upper.
 - A duração calcula-se como `endedAt - startedAt`.
 - O treino **em curso** também fica gravado (com `endedAt: null`), para não se perder se a app fechar.
@@ -111,12 +128,13 @@ De cima para baixo:
 - Aberta por "Começar treino"; "‹ Voltar" regressa ao ecrã principal.
 - Um cartão por tipo (Upper, Lower) com o nº de exercícios, "Última vez há X dias" e a etiqueta "Sugerido" no tipo oposto ao do último treino concluído (sem treinos, nenhum é sugerido).
 - Tocar num cartão **não** começa o treino: abre a pré-visualização desse tipo.
-- Os exercícios vêm sempre do plano (`exercisesFor` / `getPlan`), para a edição do plano (v5) funcionar sem mudanças aqui.
+- Os exercícios vêm sempre do plano (`exercisesFor` / `optionalFor`), para a edição do plano (v5) funcionar sem mudanças aqui.
 
 ### Pré-visualização
 Fluxo para começar um treino: Início → "Começar treino" → página de escolha → pré-visualização → "Começar treino" → ecrã de treino.
 - Nome do treino, nº de exercícios e "Última vez há X dias".
 - Lista dos exercícios pela ordem do plano, cada um com o alvo (ex.: "2 × 6–8"), o peso da última sessão (o maior; "—" se nunca foi feito) e "↑ Sobe o peso" quando a dupla progressão o indica. No lower, os abdominais no fim, como opcionais.
+- O peso e o "sobe o peso" são os da variante que vai ficar escolhida no treino (a da última sessão); nos exercícios com variantes, o nome dela aparece junto ao alvo.
 - "Começar treino" numa barra fixa em baixo (sem barra de separadores); "‹ Voltar" regressa à página de escolha.
 - Só pode haver um treino a meio. Se já houver um, antes de criar outro pergunta: "Continuar esse treino" / "Descartar e começar este" / "Cancelar". Não há "terminar esse": sem a hora da última série, a duração ficava errada.
 - Os exercícios também vêm sempre do plano.
@@ -129,6 +147,11 @@ Fluxo para começar um treino: Início → "Começar treino" → página de esco
   - Valores **pré-preenchidos com os da última sessão** (ou vazios se for a primeira vez).
   - Tocar no número abre a edição manual (teclado numérico; aceitar vírgula ou ponto decimal).
 - **Dupla progressão:** se na última sessão todas as séries chegaram a `repMax`, mostrar a indicação "sobe o peso".
+- **Variante:** seletor (`<select>` nativo) entre o alvo e o previous, só nos exercícios com variantes; a última opção é "＋ Nova variante…". Nos exercícios sem variantes há um "+ Variante" ao lado do nome para criar a primeira (cria também a "Padrão").
+  - Ao abrir o exercício: a variante já registada neste treino; senão, a da última sessão desse exercício (calculada, não guardada).
+  - Mudar de variante sem séries registadas neste treino: previous, pré-preenchimento e "sobe o peso" passam a ser os da nova. Com séries registadas: os valores ficam e só muda a variante (grava logo).
+  - Criar uma variante: diálogo da app (`askForm` em `js/dialog.js`) com o nome e o incremento de peso (pré-preenchido com o do exercício; só se guarda se for diferente). Grava na biblioteca e fica escolhida.
+  - O − / + do peso usa o `step` da variante, se tiver um.
 - Navegação: Anterior, Saltar, Próximo exercício. No último exercício o botão passa a "Terminar treino".
 - No lower, antes de terminar, perguntar "Abdominais? Sim / Não".
 - Gravar cada alteração imediatamente.
@@ -142,7 +165,8 @@ Só contam treinos terminados. Sem nenhum, o separador mostra apenas um cartão 
   - Semanas perfeitas (4+ treinos, seg–dom). Cada semana conta no mês da sua quinta-feira (onde tem a maioria dos dias), por isso nunca conta em dois meses; a semana em curso só conta quando chegar aos 4.
 - **Calendário** seg–dom: dias com treino pintados com a cor do tipo (dois no mesmo dia: o último), dia atual com contorno. Fica fora de um cartão para cada dia medir ≥ 48 px num iPhone de 375 px. Tocar num dia com treino abre o detalhe do Histórico ("‹ Estatísticas" volta); com dois treinos no mesmo dia, pergunta qual (diálogo da app).
 - **Evolução por exercício:**
-  - Seletor (`<select>` nativo) só com os exercícios que têm registos: os do plano agrupados por tipo e pela ordem do plano, e no fim os que já saíram do plano ("Fora do plano").
+  - Seletor (`<select>` nativo) só com os exercícios que têm registos: os do plano agrupados por tipo e pela ordem do plano, e no fim os que já saíram do plano ("Fora do plano", com o nome da biblioteca).
+  - Por baixo, seletor de variante com as variantes desse exercício que têm registos (pela ordem da biblioteca), só se houver mais de uma. O gráfico, o valor e a tabela são sempre de uma variante. Ao mudar de exercício fica a última variante usada. Sem seletor e com uma variante que não é a padrão, o nome dela aparece na legenda.
   - Gráfico de linha (cor de destaque, sem preenchimento nem animação). Por defeito: peso da melhor série de cada sessão (maior peso; em empate, mais reps). Alternativa ("1RM estimado"): fórmula de Epley, `kg * (1 + reps / 30)`, sobre a melhor série da sessão. Tocar em qualquer ponto mostra a data e a série.
   - Com uma só sessão, mostra o valor em vez de um gráfico de um ponto.
   - Por baixo, tabela com as sessões desse exercício (data e séries), da mais recente para a mais antiga.
@@ -151,15 +175,17 @@ Só contam treinos terminados. Sem nenhum, o separador mostra apenas um cartão 
 - Lista dos treinos terminados, do mais recente para o mais antigo, agrupada por mês: data e hora, tipo, duração, nº de exercícios e nº de recordes batidos. O treino a meio não aparece (está no ecrã principal).
 - Detalhe de um treino (`js/history-detail.js`):
   - Duração, total de séries, recordes e o resumo das reps: quantas séries ficaram abaixo, dentro e acima do intervalo do exercício (`repMin`–`repMax` do plano atual).
-  - Por exercício: o alvo, a sessão anterior desse exercício (a última **antes** deste treino) e as séries (kg × reps), cada uma comparada com a série com o mesmo número da sessão anterior: ↑ ↓ =. Compara-se o peso e, se for igual, as reps (24 × 6 depois de 22 × 8 é ↑). Sem série anterior, sem seta. Só o ↑ usa a cor de destaque.
+  - Por exercício: a variante (nos exercícios com variantes) e o alvo, a sessão anterior desse exercício na mesma variante (a última **antes** deste treino) e as séries (kg × reps), cada uma comparada com a série com o mesmo número da sessão anterior: ↑ ↓ =. Compara-se o peso e, se for igual, as reps (24 × 6 depois de 22 × 8 é ↑). Sem série anterior, sem seta. Só o ↑ usa a cor de destaque.
   - Exercício com recorde: etiqueta "Recorde · +X kg" (mesma definição do ecrã principal).
-- **Editar séries** de um treino passado: campos de kg e reps (sem − / +), remover e acrescentar séries; aparecem todos os exercícios do plano, mesmo os não registados. Só grava com "Guardar"; séries sem peso ou sem reps não contam (a mesma regra do ecrã de treino).
+- **Editar séries** de um treino passado: campos de kg e reps (sem − / +), remover e acrescentar séries; aparecem todos os exercícios do plano, mesmo os não registados. Nos exercícios com variantes, um seletor para corrigir a variante (nos não registados começa na última usada antes desse treino). Só grava com "Guardar"; séries sem peso ou sem reps não contam (a mesma regra do ecrã de treino).
 - O detalhe também abre a partir de um dia do calendário das Estatísticas; o botão de voltar leva ao ecrã de onde se veio.
 - **Apagar** um treino: sai logo do IndexedDB, a app volta ao ecrã de onde se veio (a lista do Histórico ou as Estatísticas) e mostra "Treino apagado · Desfazer" durante 6 s. Desfazer grava o mesmo registo outra vez. Sem diálogos.
 - No fundo, secção **"Cópia de segurança"**: total de treinos, Exportar / Importar em JSON e a versão da app em uso.
+  - Formato (versão 2): `{ "app": "gym-tracker", "version": 2, "exportedAt", "library": { muscles, exercises }, "workouts" }`. Os treinos vão tal como estão guardados (os antigos sem `variant`). Ficheiros da versão 1 (sem `library`) continuam a importar.
+  - Importar a biblioteca segue a regra dos treinos: **nada é apagado; nos `id` repetidos ganha o ficheiro**, e as variantes juntam-se (as que só existem no dispositivo ficam). A biblioteca importa-se antes dos treinos.
 
 ### Cálculos (`js/progress.js`)
-Sessão anterior, "sobe o peso", melhor série, recordes, comparação entre séries, resumo das reps, sessões de um exercício (`exerciseHistory`) e 1RM estimado (`estimatedOneRepMax`) estão em `js/progress.js`: só funções puras (sem DOM nem base de dados), usadas no treino, na pré-visualização, no ecrã principal, no Histórico e nas Estatísticas. As regras de semanas e meses (streak, dias com treino, resumo do mês) estão em `js/workouts.js`. Nada disto se guarda: calcula-se sempre a partir dos treinos, por isso editar ou apagar um treino atualiza tudo sozinho.
+Sessão anterior, variante da última sessão (`lastUsedVariant`), "sobe o peso", melhor série, recordes, comparação entre séries, resumo das reps, sessões de um exercício (`exerciseHistory`) e 1RM estimado (`estimatedOneRepMax`) estão em `js/progress.js`: só funções puras (sem DOM nem base de dados), usadas no treino, na pré-visualização, no ecrã principal, no Histórico e nas Estatísticas. Tudo o que compara pesos recebe a variante: a primeira sessão de cada (exercício, variante) é o ponto de partida dos recordes, e os "Recordes recentes" mostram no máximo um por exercício, com o nome da variante quando não é a padrão. As regras de semanas e meses (streak, dias com treino, resumo do mês) estão em `js/workouts.js`. Nada disto se guarda: calcula-se sempre a partir dos treinos, por isso editar ou apagar um treino atualiza tudo sozinho.
 
 ## Fases
 
@@ -170,16 +196,18 @@ Trabalha uma fase de cada vez; não avances sem eu pedir.
 3. **v3 (concluída):** separador de estatísticas (ver "Estatísticas").
 4. **v4:** sincronização com um repositório privado `gym-data` via API do GitHub (um ficheiro JSON por treino, token fine-grained guardado no dispositivo). Opcional, em Histórico → Sincronização (ver "Partilha").
    - **Apagar um treino tem de apagar também o ficheiro correspondente no `gym-data`** (senão volta na sincronização seguinte). Editar um treino atualiza o ficheiro. Atenção ao "Desfazer": só se apaga no `gym-data` depois de o aviso desaparecer, ou volta-se a criar o ficheiro ao desfazer.
-5. **v5:** edição do plano na app, guardada localmente; `plan.json` passa a ser só o plano inicial. Vem depois da v3, não depende da v4 e é obrigatória antes de partilhar a app.
-6. **v6 (adiada):** biblioteca de exercícios (`exercises.json`, com os exercícios disponíveis e os seus `id` estáveis) e criação de treinos personalizados a partir de um subconjunto dela. Liga-se à v5: o plano passa a escolher exercícios da biblioteca.
+   - Sincroniza também a biblioteca (um ficheiro, com as variantes criadas na app) e o campo `variant` dos treinos.
+5. **v5:** edição do plano na app, guardada localmente; `plan.json` passa a ser só o plano inicial (o mesmo modelo de semente da biblioteca). O plano escolhe exercícios da biblioteca. Vem depois da v3, não depende da v4 e é obrigatória antes de partilhar a app. Inclui criar, renomear e arquivar exercícios da biblioteca na app (nunca apagar: o histórico depende dos `id`).
+6. **v6 (concluída, feita antes da v4 e da v5):** biblioteca de exercícios (`exercises.json` como semente, guardada no IndexedDB) e variantes por exercício (ver "Biblioteca de exercícios"). O grupo muscular (`muscle`) ainda não aparece na interface.
+7. **Mais tarde:** criação de treinos personalizados a partir de um subconjunto da biblioteca (liga-se à v5).
 
 ## PWA e cache offline (v2)
 
 - `sw.js` (na raiz) guarda a app em cache e responde **primeiro com a cache**. A cache chama-se `gym-tracker-<CACHE_VERSION>`.
-- **Qualquer alteração publicada a ficheiros da app (incluindo `plan.json`) sobe `CACHE_VERSION` em `sw.js` (`v1`, `v2`, …), no mesmo commit.** Sem isso, o iPhone fica na versão anterior.
+- **Qualquer alteração publicada a ficheiros da app (incluindo `plan.json` e `exercises.json`) sobe `CACHE_VERSION` em `sw.js` (`v1`, `v2`, …), no mesmo commit.** Sem isso, o iPhone fica na versão anterior.
 - Um ficheiro novo da app entra também na lista `APP_FILES` de `sw.js`.
 - Uma versão nova instala-se em segundo plano e só ativa quando eu carrego em "Atualizar" (aviso que não aparece no ecrã de treino) ou quando a app é fechada e reaberta. O Histórico mostra a versão em uso, no fundo da secção "Cópia de segurança".
-- Os treinos estão no IndexedDB, não na cache: trocar ou apagar a cache não os afeta.
+- Os treinos e a biblioteca estão no IndexedDB, não na cache: trocar ou apagar a cache não os afeta.
 - Em `localhost` o service worker não é registado (para não servir ficheiros antigos durante o desenvolvimento); para o testar, abrir com `?sw` no endereço.
 - `manifest.webmanifest` usa caminhos relativos (`"./"`) para funcionar em `/gym-app/` no GitHub Pages e em `/` no PC.
 - No iOS, a app instalada no ecrã principal tem armazenamento separado do Safari: os dados passam de um para o outro com Exportar / Importar.

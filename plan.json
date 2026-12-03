@@ -1,19 +1,19 @@
 {
   "upper": [
-    { "id": "incline-db-press",  "name": "Dumbbell incline press", "sets": 2, "repMin": 6, "repMax": 8, "step": 2 },
-    { "id": "cable-chest-fly",   "name": "Chest fly no cabo",      "sets": 1, "repMin": 6, "repMax": 8, "step": 0.5 },
-    { "id": "seated-row",        "name": "Seated row",             "sets": 2, "repMin": 6, "repMax": 8, "step": 0.5 },
-    { "id": "upper-back-row",    "name": "Upper back row",         "sets": 2, "repMin": 6, "repMax": 8, "step": 0.5 },
-    { "id": "triceps-pushdown",  "name": "Triceps pushdown",       "sets": 2, "repMin": 6, "repMax": 8, "step": 0.5 },
-    { "id": "overhead-triceps",  "name": "Overhead triceps extension", "sets": 1, "repMin": 6, "repMax": 8, "step": 0.5 },
-    { "id": "cable-biceps-curl", "name": "Cable biceps curl",      "sets": 3, "repMin": 6, "repMax": 8, "step": 0.5 },
-    { "id": "db-lateral-raise",  "name": "Dumbbell lateral raise", "sets": 2, "repMin": 6, "repMax": 8, "step": 2 }
+    { "id": "incline-db-press" },
+    { "id": "cable-chest-fly" },
+    { "id": "seated-row" },
+    { "id": "upper-back-row" },
+    { "id": "triceps-pushdown" },
+    { "id": "overhead-triceps" },
+    { "id": "cable-biceps-curl" },
+    { "id": "db-lateral-raise" }
   ],
   "lower": [
-    { "id": "leg-press",         "name": "Leg press",              "sets": 2, "repMin": 8, "repMax": 10, "step": 0.5 },
-    { "id": "leg-extension",     "name": "Seated leg extension",   "sets": 2, "repMin": 6, "repMax": 8, "step": 0.5 },
-    { "id": "hamstring-curl",    "name": "Seated hamstring curl",  "sets": 2, "repMin": 6, "repMax": 8, "step": 0.5 },
-    { "id": "hip-adduction",     "name": "Adutores",               "sets": 2, "repMin": 6, "repMax": 8, "step": 0.5 }
+    { "id": "leg-press" },
+    { "id": "leg-extension" },
+    { "id": "hamstring-curl" },
+    { "id": "hip-adduction" }
   ],
-  "lowerOptional": { "id": "abs", "name": "Abdominais", "type": "done" }
+  "lowerOptional": { "id": "abs" }
 }

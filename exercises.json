@@ -1,0 +1,59 @@
+{
+  "muscles": [
+    { "id": "peito",      "name": "Peito" },
+    { "id": "costas",     "name": "Costas" },
+    { "id": "ombros",     "name": "Ombros" },
+    { "id": "biceps",     "name": "Bíceps" },
+    { "id": "antebracos", "name": "Antebraços" },
+    { "id": "triceps",    "name": "Tríceps" },
+    { "id": "pernas",     "name": "Pernas" },
+    { "id": "core",       "name": "Core" }
+  ],
+  "exercises": [
+    { "id": "incline-db-press",  "name": "Incline dumbbell press",     "muscle": "peito",  "step": 2,    "sets": 2, "repMin": 6, "repMax": 8 },
+    { "id": "flat-db-press",     "name": "Flat dumbbell press",        "muscle": "peito",  "step": 2,    "sets": 2, "repMin": 6, "repMax": 8 },
+    { "id": "flat-chest-press",  "name": "Flat chest press",           "muscle": "peito",  "step": 0.5,  "sets": 2, "repMin": 6, "repMax": 8,
+      "variants": [ { "id": "padrao", "name": "Padrão" }, { "id": "maquina", "name": "Máquina" } ] },
+    { "id": "cable-chest-fly",   "name": "Chest fly no cabo",          "muscle": "peito",  "step": 0.5,  "sets": 1, "repMin": 6, "repMax": 8 },
+    { "id": "machine-chest-fly", "name": "Chest fly máquina",          "muscle": "peito",  "step": 0.5,  "sets": 1, "repMin": 6, "repMax": 8 },
+    { "id": "upper-chest-machine","name": "Upper chest machine",       "muscle": "peito",  "step": 0.5,  "sets": 2, "repMin": 6, "repMax": 8 },
+
+    { "id": "lat-pulldown",      "name": "Lat pulldown",               "muscle": "costas", "step": 0.5,  "sets": 2, "repMin": 6, "repMax": 8 },
+    { "id": "bar-pullover",      "name": "Bar pullover",               "muscle": "costas", "step": 0.5,  "sets": 2, "repMin": 6, "repMax": 8 },
+    { "id": "upper-back-row",    "name": "Upper back row",             "muscle": "costas", "step": 0.5,  "sets": 2, "repMin": 6, "repMax": 8 },
+    { "id": "seated-row",        "name": "Seated row",                 "muscle": "costas", "step": 0.5,  "sets": 2, "repMin": 6, "repMax": 8 },
+
+    { "id": "cable-rear-delt-fly","name": "Cable rear delt fly",       "muscle": "ombros", "step": 0.5,  "sets": 2, "repMin": 6, "repMax": 8,
+      "variants": [ { "id": "padrao", "name": "Padrão" }, { "id": "cabos-direita", "name": "Cabos direita" }, { "id": "be-fit", "name": "Be-Fit" } ] },
+    { "id": "machine-lateral-raise","name": "Lateral raise máquina",   "muscle": "ombros", "step": 0.5,  "sets": 2, "repMin": 6, "repMax": 8 },
+    { "id": "cable-lateral-raise","name": "Cable lateral raise",       "muscle": "ombros", "step": 0.5,  "sets": 2, "repMin": 6, "repMax": 8 },
+    { "id": "db-lateral-raise",  "name": "Dumbbell lateral raise",     "muscle": "ombros", "step": 2,    "sets": 2, "repMin": 6, "repMax": 8 },
+
+    { "id": "cable-biceps-curl", "name": "Cable curl",                 "muscle": "biceps", "step": 0.5,  "sets": 3, "repMin": 6, "repMax": 8,
+      "variants": [ { "id": "padrao", "name": "Padrão" }, { "id": "be-fit", "name": "Be-Fit" } ] },
+    { "id": "bayesian-curl",     "name": "Bayesian curl",              "muscle": "biceps", "step": 0.5,  "sets": 2, "repMin": 6, "repMax": 8 },
+    { "id": "cable-hammer-curl", "name": "Cable hammer curl",          "muscle": "biceps", "step": 0.5,  "sets": 2, "repMin": 6, "repMax": 8,
+      "variants": [ { "id": "padrao", "name": "Padrão" }, { "id": "cabos-direita", "name": "Cabos direita" } ] },
+    { "id": "db-hammer-curl",    "name": "Hammer curl (halteres)",     "muscle": "biceps", "step": 2,    "sets": 2, "repMin": 6, "repMax": 8 },
+
+    { "id": "cable-reverse-curl","name": "Reverse curl no cabo",       "muscle": "antebracos", "step": 0.5, "sets": 2, "repMin": 6, "repMax": 8,
+      "variants": [ { "id": "padrao", "name": "Padrão" }, { "id": "cabos-direita", "name": "Cabos direita" } ] },
+
+    { "id": "triceps-pushdown",  "name": "Triceps pushdown",           "muscle": "triceps", "step": 0.5, "sets": 2, "repMin": 6, "repMax": 8,
+      "variants": [ { "id": "padrao", "name": "Padrão" }, { "id": "cabos-novos", "name": "Cabos novos" } ] },
+    { "id": "overhead-triceps",  "name": "Overhead triceps extension", "muscle": "triceps", "step": 0.5, "sets": 1, "repMin": 6, "repMax": 8 },
+    { "id": "jm-press",          "name": "JM press",                   "muscle": "triceps", "step": 1.25, "sets": 2, "repMin": 6, "repMax": 8 },
+
+    { "id": "barbell-squat",     "name": "Squat (barra livre)",        "muscle": "pernas", "step": 2.5,  "sets": 2, "repMin": 6, "repMax": 8 },
+    { "id": "smith-squat",       "name": "Smith squat",                "muscle": "pernas", "step": 2.5,  "sets": 2, "repMin": 6, "repMax": 8 },
+    { "id": "hack-squat",        "name": "Hack squat",                 "muscle": "pernas", "step": 2.5,  "sets": 2, "repMin": 6, "repMax": 8 },
+    { "id": "leg-press",         "name": "Leg press",                  "muscle": "pernas", "step": 0.5,  "sets": 2, "repMin": 8, "repMax": 10 },
+    { "id": "leg-extension",     "name": "Leg extension",              "muscle": "pernas", "step": 0.5,  "sets": 2, "repMin": 6, "repMax": 8,
+      "variants": [ { "id": "padrao", "name": "Padrão" }, { "id": "be-fit", "name": "Be-Fit" } ] },
+    { "id": "hamstring-curl",    "name": "Seated hamstring curl",      "muscle": "pernas", "step": 0.5,  "sets": 2, "repMin": 6, "repMax": 8 },
+    { "id": "lying-hamstring-curl","name": "Lying hamstring curl",     "muscle": "pernas", "step": 0.5,  "sets": 2, "repMin": 6, "repMax": 8 },
+    { "id": "hip-adduction",     "name": "Adutores",                   "muscle": "pernas", "step": 0.5,  "sets": 2, "repMin": 6, "repMax": 8 },
+
+    { "id": "abs",               "name": "Abdominais",                 "muscle": "core",   "type": "done" }
+  ]
+}

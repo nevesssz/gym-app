@@ -6,6 +6,7 @@ import { recordsByWorkout } from './progress.js';
 import { formatDate, formatTime, formatMinutes, formatMonth } from './format.js';
 import { ask, tell } from './dialog.js';
 import { exportWorkouts, readBackupFile } from './backup.js';
+import { importLibrary } from './library.js';
 import { getAppVersion } from './pwa.js';
 
 const section = document.getElementById('history');
@@ -91,7 +92,7 @@ function backupHtml(total) {
       <h2 class="caption month-head">Cópia de segurança</h2>
       <div class="card">
         <p>${plural(total, 'treino', 'treinos')}, guardados só neste dispositivo.</p>
-        <p class="secondary">Exporta de vez em quando para teres uma cópia de segurança.</p>
+        <p class="secondary">Exporta de vez em quando para teres uma cópia de segurança. A cópia inclui a biblioteca de exercícios (com as variantes que criaste).</p>
         <div class="actions">
           <button class="btn" id="export">Exportar</button>
           <button class="btn" id="import">Importar</button>
@@ -124,37 +125,50 @@ function setupImport({ onOpen }) {
     fileInput.value = ''; // permite escolher o mesmo ficheiro outra vez
     if (!file) return;
 
-    let workouts;
+    let workouts, library;
     try {
-      workouts = await readBackupFile(file);
+      ({ workouts, library } = await readBackupFile(file));
     } catch (error) {
       tell('Ficheiro inválido', error.message);
       return;
     }
-    if (workouts.length === 0) {
+    if (workouts.length === 0 && !library) {
       tell('O ficheiro não tem treinos.');
       return;
     }
 
     const count = plural(workouts.length, 'treino', 'treinos');
+    let detail =
+      'Os treinos com a mesma data de início são substituídos pelos do ficheiro. Os outros ficam como estão.';
+    if (library) {
+      detail +=
+        ' A biblioteca de exercícios do ficheiro junta-se à deste dispositivo: nada é apagado e, nos exercícios e variantes repetidos, ganha o ficheiro.';
+    }
     const answer = await ask(
-      `Importar ${count}?`,
+      workouts.length > 0 ? `Importar ${count}?` : 'Importar a biblioteca de exercícios?',
       [
         { label: 'Importar', value: 'import', primary: true },
         { label: 'Cancelar', value: '' },
       ],
-      'Os treinos com a mesma data de início são substituídos pelos do ficheiro. Os outros ficam como estão.',
+      detail,
     );
     if (answer !== 'import') return;
 
     try {
+      // Primeiro a biblioteca (não apaga nada), para os treinos importados
+      // já encontrarem as suas variantes.
+      if (library) await importLibrary(library);
       await importWorkouts(workouts);
     } catch (error) {
       console.error(error);
       tell('Não foi possível importar', error.message);
       return;
     }
-    await tell(`${count} importado${workouts.length === 1 ? '' : 's'}.`);
+    await tell(
+      workouts.length > 0
+        ? `${count} importado${workouts.length === 1 ? '' : 's'}.`
+        : 'Biblioteca de exercícios importada.',
+    );
     await renderHistory({ onOpen }); // atualiza a lista e o total
   });
 }

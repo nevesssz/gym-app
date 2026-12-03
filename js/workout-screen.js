@@ -5,11 +5,13 @@
 //  - "Próximo" grava os valores que estão à vista (mesmo pré-preenchidos).
 //  - "Saltar" avança sem gravar os valores pré-preenchidos.
 //  - Uma série só conta se tiver peso e pelo menos 1 rep.
+//  - Variantes: o previous, os valores pré-preenchidos e o "sobe o peso" são
+//    os da variante escolhida (os pesos não se comparam entre variantes).
 
 import {
   TYPE_LABELS,
-  getPlan,
   exercisesFor,
+  optionalFor,
   getAllWorkouts,
   initialRows,
   setExerciseSets,
@@ -18,7 +20,8 @@ import {
   getActiveIndex,
   setActiveIndex,
 } from './workouts.js';
-import { findPrevious, shouldIncrease } from './progress.js';
+import { findPrevious, shouldIncrease, variantOf, lastUsedVariant } from './progress.js';
+import { variantsOf, stepFor, addVariant } from './library.js';
 import {
   formatDuration,
   formatDate,
@@ -28,7 +31,7 @@ import {
   roundKg,
   escapeHtml,
 } from './format.js';
-import { ask, tell } from './dialog.js';
+import { ask, askForm, tell } from './dialog.js';
 
 const section = document.getElementById('workout');
 
@@ -39,6 +42,8 @@ let state = null;
 //   history,    os outros treinos (para o "previous"), sem o atual
 //   exercises,  lista de exercícios do plano para este tipo de treino
 //   index,      exercício atual
+//   variant,    variante do exercício atual
+//   chosen,     variantes escolhidas no seletor e ainda sem séries: { exerciseId: variant }
 //   rows,       valores à vista: [{ kg, reps }, ...] (null = vazio)
 //   timerId,
 //   onExit,     função para voltar ao ecrã principal
@@ -55,6 +60,8 @@ export async function openWorkout(workout, { onExit }) {
     history: all.filter((w) => w.id !== workout.id),
     exercises,
     index: Math.min(savedIndex, exercises.length - 1),
+    variant: null,
+    chosen: {},
     rows: [],
     timerId: null,
     onExit,
@@ -83,7 +90,9 @@ export async function openWorkout(workout, { onExit }) {
   // os eventos são apanhados no contentor (delegação de eventos).
   const body = section.querySelector('#wk-body');
   body.addEventListener('click', onStepClick);
+  body.addEventListener('click', onAddVariantClick);
   body.addEventListener('change', onInputChange);
+  body.addEventListener('change', onVariantSelect);
   body.addEventListener('focusin', onInputFocus);
   body.addEventListener('keydown', onInputKeydown);
 
@@ -124,20 +133,32 @@ function currentExercise() {
 
 function renderExercise() {
   const exercise = currentExercise();
-  const previous = findPrevious(state.history, exercise.id);
   const recorded = state.workout.exercises.find((e) => e.id === exercise.id);
+  // Variante: a já registada neste treino; senão a escolhida agora no
+  // seletor; senão a da última sessão deste exercício.
+  state.variant = recorded
+    ? variantOf(recorded)
+    : state.chosen[exercise.id] ?? lastUsedVariant(state.history, exercise.id);
+  const previous = findPrevious(state.history, exercise.id, state.variant);
   state.rows = initialRows(exercise, recorded, previous);
 
   const body = section.querySelector('#wk-body');
   const increase = shouldIncrease(previous, exercise)
     ? ' · <span class="increase">↑ Sobe o peso</span>'
     : '';
+  // Seletor de variante, ou (sem variantes) o botão para criar a primeira.
+  const variantSelect = variantSelectHtml(exercise.id);
+  const addButton = variantSelect ? '' : '<button class="btn-ghost" id="wk-variant-add">+ Variante</button>';
 
   body.innerHTML = `
     <div class="ex-head">
-      <h2 class="title">${escapeHtml(exercise.name)}</h2>
+      <div class="ex-title-row">
+        <h2 class="title">${escapeHtml(exercise.name)}</h2>
+        ${addButton}
+      </div>
       <p class="target tabular">${exercise.sets} × ${exercise.repMin}–${exercise.repMax}${increase}</p>
     </div>
+    ${variantSelect}
     ${previousHtml(previous)}
     <div class="sets">
       <div class="set-fields sets-head caption">
@@ -157,6 +178,29 @@ function renderExercise() {
   section.querySelector('#wk-prev').disabled = state.index === 0;
   section.querySelector('#wk-next').textContent = isLast() ? 'Terminar treino' : 'Próximo';
   window.scrollTo(0, 0);
+}
+
+/**
+ * Seletor de variante, só se o exercício tiver variantes. A última opção
+ * cria uma variante nova. Devolve '' se não houver seletor.
+ */
+function variantSelectHtml(exerciseId) {
+  const variants = [...variantsOf(exerciseId)];
+  // Variante registada que já não está na biblioteca (ex.: veio de uma
+  // cópia de segurança): aparece com o id, para não se perder.
+  if (!variants.some((v) => v.id === state.variant)) variants.push({ id: state.variant, name: state.variant });
+  if (variants.length < 2) return '';
+
+  const options = variants
+    .map((v) => `<option value="${escapeHtml(v.id)}" ${v.id === state.variant ? 'selected' : ''}>${escapeHtml(v.name)}</option>`)
+    .join('');
+  return `
+    <div class="select-wrap">
+      <select class="select" id="wk-variant" aria-label="Variante">
+        ${options}
+        <option value="" data-new>＋ Nova variante…</option>
+      </select>
+    </div>`;
 }
 
 function previousHtml(previous) {
@@ -223,7 +267,8 @@ function onStepClick(event) {
       // Sem peso não há de onde partir: abre o teclado para o escrever.
       section.querySelector(`.num[data-set="${i}"][data-field="kg"]`).focus();
     } else {
-      setValue(i, 'kg', Math.max(0, roundKg(current + delta * currentExercise().step)));
+      const step = stepFor(currentExercise(), state.variant);
+      setValue(i, 'kg', Math.max(0, roundKg(current + delta * step)));
     }
   }
 }
@@ -272,10 +317,82 @@ function setValue(i, field, value) {
   saveCurrent();
 }
 
-/** Grava o exercício atual com os valores à vista. */
+/** Grava o exercício atual (na variante escolhida) com os valores à vista. */
 function saveCurrent() {
-  setExerciseSets(state.workout, currentExercise().id, state.rows);
+  setExerciseSets(state.workout, currentExercise().id, state.variant, state.rows);
   saveWorkout(state.workout).catch(showSaveError);
+}
+
+// ---------- Variantes ----------
+
+function onVariantSelect(event) {
+  const select = event.target;
+  if (select.id !== 'wk-variant') return;
+  if (select.selectedOptions[0]?.hasAttribute('data-new')) {
+    select.value = state.variant; // fica na atual enquanto se escreve o nome
+    createVariant();
+    return;
+  }
+  changeVariant(select.value);
+}
+
+function onAddVariantClick(event) {
+  if (event.target.closest('#wk-variant-add')) createVariant();
+}
+
+/**
+ * Muda a variante do exercício atual.
+ *  - Sem séries registadas neste treino: o previous, os valores e o "sobe o
+ *    peso" passam a ser os da nova variante.
+ *  - Com séries registadas: os valores ficam e passam para a nova variante
+ *    (caso típico: esqueceu-se de mudar a variante antes de registar).
+ *    Grava logo, como qualquer outra alteração.
+ */
+function changeVariant(variant) {
+  const exercise = currentExercise();
+  state.chosen[exercise.id] = variant;
+  if (state.workout.exercises.some((e) => e.id === exercise.id)) {
+    state.variant = variant;
+    saveCurrent();
+  }
+  renderExercise();
+}
+
+/** Pergunta o nome (e o incremento de peso) e cria uma variante do exercício atual. */
+async function createVariant() {
+  const exercise = currentExercise();
+  const existing = variantsOf(exercise.id);
+
+  const values = await askForm(
+    'Nova variante',
+    [
+      { name: 'name', label: 'Nome', placeholder: 'Ex.: Ginásio do trabalho' },
+      { name: 'step', label: 'Incremento de peso (kg)', value: formatKg(exercise.step), inputmode: 'decimal' },
+    ],
+    {
+      detail: `${exercise.name} noutro ginásio ou noutra máquina. Os pesos desta variante contam à parte.`,
+      confirmLabel: 'Criar variante',
+      validate: ({ name, step }) => {
+        if (!name) return 'Escreve um nome.';
+        if (existing.some((v) => v.name.toLowerCase() === name.toLowerCase())) {
+          return 'Já existe uma variante com esse nome.';
+        }
+        if (!parseNumber(step)) return 'O incremento tem de ser um número maior do que 0.';
+        return '';
+      },
+    },
+  );
+  // Cancelado, ou o ecrã mudou entretanto.
+  if (!values || !state || currentExercise().id !== exercise.id) return;
+
+  let variant;
+  try {
+    variant = await addVariant(exercise.id, { name: values.name, step: roundKg(parseNumber(values.step)) });
+  } catch (error) {
+    showSaveError(error);
+    return;
+  }
+  changeVariant(variant.id);
 }
 
 function showSaveError(error) {
@@ -313,8 +430,8 @@ async function finish() {
   let abs = null;
 
   if (state.workout.type === 'lower') {
-    // Os abdominais (item opcional do lower) vêm do plan.json.
-    const answer = await ask(`${getPlan().lowerOptional.name}?`, [
+    // Os abdominais (item opcional do lower) vêm do plano.
+    const answer = await ask(`${optionalFor('lower')?.name ?? 'Abdominais'}?`, [
       { label: 'Sim', value: 'yes' },
       { label: 'Não', value: 'no' },
       { label: 'Voltar ao treino', value: '' },

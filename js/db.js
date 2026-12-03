@@ -7,6 +7,7 @@
 // Stores:
 //   workouts — um registo por treino, chave = id (data ISO de início)
 //   meta     — pequenos valores de estado da app, chave = key
+//              (inclui a biblioteca de exercícios, chave 'library': ver library.js)
 
 const DB_NAME = 'gym-tracker';
 // Subir este número quando for preciso mudar a estrutura (novas stores,

@@ -1,7 +1,8 @@
 // Separador Estatísticas (v3), de cima para baixo:
 //  1. o mês à vista (‹ ›) e o resumo desse mês;
 //  2. o calendário do mês: dias com treino na cor do tipo; tocar abre o detalhe;
-//  3. a evolução por exercício: gráfico (Chart.js) e tabela das sessões.
+//  3. a evolução por exercício (e por variante, se tiver várias): gráfico
+//     (Chart.js) e tabela das sessões.
 // Os cálculos vêm de workouts.js e progress.js; aqui só se desenha.
 
 import {
@@ -13,7 +14,15 @@ import {
   workoutsByDay,
   monthSummary,
 } from './workouts.js';
-import { exerciseHistory, exercisesWithHistory, estimatedOneRepMax } from './progress.js';
+import {
+  DEFAULT_VARIANT,
+  exerciseHistory,
+  exercisesWithHistory,
+  variantsWithHistory,
+  lastUsedVariant,
+  estimatedOneRepMax,
+} from './progress.js';
+import { variantsOf, variantName } from './library.js';
 import {
   formatMonth,
   formatDate,
@@ -48,8 +57,8 @@ const METRICS = {
 };
 
 // Estado do separador, só em memória. Fica igual ao voltar do detalhe de um
-// treino (o mesmo mês, o mesmo exercício).
-const state = { year: 0, month: 0, exerciseId: null, metric: 'kg', onOpenWorkout: null };
+// treino (o mesmo mês, o mesmo exercício e a mesma variante).
+const state = { year: 0, month: 0, exerciseId: null, variant: null, metric: 'kg', onOpenWorkout: null };
 let workouts = []; // só os terminados, do mais antigo para o mais recente
 let chart = null; // gráfico desenhado, para o destruir antes de desenhar outro
 let drawCount = 0; // ver drawChart()
@@ -286,11 +295,20 @@ function drawExercise() {
     <div class="select-wrap">
       <select class="select" id="exercise-select" aria-label="Exercício">${options}</select>
     </div>
+    <div class="select-wrap" id="variant-wrap">
+      <select class="select" id="variant-select" aria-label="Variante"></select>
+    </div>
     <div class="segmented" role="group" aria-label="Valor no gráfico">${segments}</div>
     <div class="exercise-progress" id="exercise-progress"></div>`;
 
   container.querySelector('#exercise-select').addEventListener('change', (event) => {
     state.exerciseId = event.target.value;
+    state.variant = null; // passa para a última variante usada neste exercício
+    drawVariants();
+    drawProgress();
+  });
+  container.querySelector('#variant-select').addEventListener('change', (event) => {
+    state.variant = event.target.value;
     drawProgress();
   });
   container.querySelector('.segmented').addEventListener('click', (event) => {
@@ -303,15 +321,46 @@ function drawExercise() {
     drawProgress();
   });
 
+  drawVariants();
   drawProgress();
+}
+
+/**
+ * Variantes do exercício escolhido que têm registos: pela ordem da
+ * biblioteca e, no fim, as que já não estão lá. Os pesos não se comparam
+ * entre variantes, por isso o gráfico mostra uma de cada vez.
+ */
+function exerciseVariants() {
+  const withHistory = variantsWithHistory(workouts, state.exerciseId);
+  const known = variantsOf(state.exerciseId).map((v) => v.id);
+  return [...known.filter((id) => withHistory.has(id)), ...[...withHistory].filter((id) => !known.includes(id))];
+}
+
+/** Seletor de variante: só aparece se o exercício tiver registos em mais de uma. */
+function drawVariants() {
+  const variants = exerciseVariants();
+  if (!variants.includes(state.variant)) state.variant = lastUsedVariant(workouts, state.exerciseId);
+
+  section.querySelector('#variant-wrap').hidden = variants.length < 2;
+  section.querySelector('#variant-select').innerHTML = variants
+    .map((id) => `
+      <option value="${escapeHtml(id)}" ${id === state.variant ? 'selected' : ''}>
+        ${escapeHtml(variantName(state.exerciseId, id))}
+      </option>`)
+    .join('');
 }
 
 /** Gráfico (ou o valor, se só houver uma sessão) e a tabela das sessões. */
 function drawProgress() {
   destroyChart();
   const container = section.querySelector('#exercise-progress');
-  const sessions = exerciseHistory(workouts, state.exerciseId);
+  const sessions = exerciseHistory(workouts, state.exerciseId, state.variant);
   const metric = METRICS[state.metric];
+  // Sem seletor (uma só variante com registos), diz qual é se não for a padrão.
+  const onlyVariant =
+    section.querySelector('#variant-wrap').hidden && state.variant !== DEFAULT_VARIANT
+      ? ` · ${escapeHtml(variantName(state.exerciseId, state.variant))}`
+      : '';
   // Datas com o ano só se as sessões passarem de um ano para outro.
   const withYear =
     new Date(sessions[0].date).getFullYear() !== new Date(sessions.at(-1).date).getFullYear();
@@ -323,14 +372,14 @@ function drawProgress() {
     top = `
       <div>
         <p class="stat-value tabular">${formatKg(metric.value(best))} <small>kg</small></p>
-        <p class="caption tabular">${formatSet(best)} · ${formatDate(date)}</p>
+        <p class="caption tabular">${formatSet(best)} · ${formatDate(date)}${onlyVariant}</p>
       </div>
       <p class="caption">Só há uma sessão. O gráfico aparece a partir da segunda.</p>`;
   } else {
     const first = formatKg(metric.value(sessions[0].best));
     const last = formatKg(metric.value(sessions.at(-1).best));
     top = `
-      <p class="caption">${metric.caption}</p>
+      <p class="caption">${metric.caption}${onlyVariant}</p>
       <div class="chart">
         <canvas id="exercise-chart" role="img"
                 aria-label="${metric.label}: de ${first} kg para ${last} kg em ${sessions.length} sessões"></canvas>

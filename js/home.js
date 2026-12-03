@@ -14,7 +14,8 @@ import {
   discardWorkout,
   durationMs,
 } from './workouts.js';
-import { recentRecords } from './progress.js';
+import { recentRecords, DEFAULT_VARIANT } from './progress.js';
+import { variantName } from './library.js';
 import {
   formatDate,
   formatLongDate,
@@ -187,9 +188,15 @@ function recordsCardHtml(records, now) {
       </div>`;
   }
 
+  // A variante só se escreve quando não é a padrão (ex.: "Cable curl · Be-Fit").
+  const name = (r) =>
+    r.variant === DEFAULT_VARIANT
+      ? exerciseName(r.exerciseId)
+      : `${exerciseName(r.exerciseId)} · ${variantName(r.exerciseId, r.variant)}`;
+
   const items = records.map((r) => `
     <li>
-      <span>${escapeHtml(exerciseName(r.exerciseId))}</span>
+      <span>${escapeHtml(name(r))}</span>
       <span class="record-kg tabular">${formatKg(r.kg)} kg</span>
       <span class="caption tabular">
         ${capitalize(formatRelativeDay(r.date, now))} · +${formatKg(roundKg(r.kg - r.previousKg))} kg

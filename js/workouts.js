@@ -3,6 +3,7 @@
 
 import * as db from './db.js';
 import { dateStamp } from './format.js';
+import { libraryExercise } from './library.js';
 
 export const TYPE_LABELS = { upper: 'Upper', lower: 'Lower' };
 
@@ -13,6 +14,10 @@ export const WEEKLY_GOAL = 4;
 export const STREAK_MIN = 3;
 
 // ---------- Plano ----------
+// O plan.json só diz que exercícios entram em cada treino, pela ordem:
+// { "id": "leg-press" }, com sets / repMin / repMax opcionais para mudar o
+// alvo nesse treino. O nome, o incremento e os valores por defeito vêm da
+// biblioteca (library.js).
 
 let plan = null;
 
@@ -25,25 +30,59 @@ export async function loadPlan() {
   return plan;
 }
 
-export function getPlan() {
-  return plan;
+/**
+ * Confirma que todos os exercícios do plano existem na biblioteca. Corre no
+ * arranque, depois de loadPlan() e loadLibrary(), para um erro no plan.json
+ * aparecer logo (e não a meio de um treino).
+ */
+export function checkPlan() {
+  const entries = [...plan.upper, ...plan.lower, plan.lowerOptional].filter(Boolean);
+  for (const entry of entries) {
+    if (!libraryExercise(entry.id)) {
+      throw new Error(`o plan.json refere "${entry.id}", que não existe na biblioteca (exercises.json).`);
+    }
+  }
 }
 
-/** Lista de exercícios de um tipo de treino ('upper' ou 'lower'). */
+/**
+ * Exercício da biblioteca sem a lista de variantes. As variantes leem-se
+ * sempre da biblioteca (variantsOf), porque podem ser criadas a meio de um
+ * treino e uma cópia guardada aqui ficaria desatualizada.
+ */
+function exerciseFields(exercise) {
+  const { variants, ...fields } = exercise;
+  return fields;
+}
+
+/** Entrada do plano + exercício da biblioteca: { id, name, step, sets, repMin, repMax, ... }. */
+function resolve(entry) {
+  return { ...exerciseFields(libraryExercise(entry.id)), ...entry };
+}
+
+/** Lista de exercícios de um tipo de treino ('upper' ou 'lower'), pela ordem do plano. */
 export function exercisesFor(type) {
-  return plan[type];
+  return plan[type].map(resolve);
 }
 
-/** Exercício do plano (de qualquer tipo) a partir do id, ou null se já não estiver no plano. */
+/** Item opcional no fim do treino (os abdominais no lower), ou null. */
+export function optionalFor(type) {
+  return type === 'lower' && plan.lowerOptional ? resolve(plan.lowerOptional) : null;
+}
+
+/**
+ * Exercício a partir do id: o do plano (com o alvo do plano) ou, se já não
+ * estiver no plano, o da biblioteca. null se não estiver em nenhum.
+ */
 export function findExercise(id) {
   for (const type of Object.keys(TYPE_LABELS)) {
     const exercise = exercisesFor(type).find((e) => e.id === id);
     if (exercise) return exercise;
   }
-  return null;
+  const exercise = libraryExercise(id);
+  return exercise ? exerciseFields(exercise) : null;
 }
 
-/** Nome de um exercício a partir do id (o próprio id, se já não estiver no plano). */
+/** Nome de um exercício a partir do id (o próprio id, se não estiver na biblioteca). */
 export function exerciseName(id) {
   return findExercise(id)?.name ?? id;
 }
@@ -235,13 +274,15 @@ export function initialRows(exercise, recorded, previous) {
 
 /**
  * Atualiza (no objeto `workout`) as séries de um exercício a partir das
- * linhas do ecrã. Só contam séries com peso preenchido e pelo menos 1 rep.
- * Se nenhuma contar, o exercício sai do treino.
+ * linhas do ecrã, na variante `variant`. Só contam séries com peso
+ * preenchido e pelo menos 1 rep. Se nenhuma contar, o exercício sai do
+ * treino. Cada exercício aparece no máximo uma vez por treino: mudar de
+ * variante substitui o registo.
  */
-export function setExerciseSets(workout, exerciseId, rows) {
+export function setExerciseSets(workout, exerciseId, variant, rows) {
   const sets = validSets(rows);
   const exercises = workout.exercises.filter((e) => e.id !== exerciseId);
-  if (sets.length > 0) exercises.push({ id: exerciseId, sets });
+  if (sets.length > 0) exercises.push({ id: exerciseId, variant, sets });
 
   // Mantém os exercícios pela ordem do plano.
   const order = exercisesFor(workout.type).map((e) => e.id);

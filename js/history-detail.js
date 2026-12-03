@@ -4,11 +4,12 @@
 // Também se editam as séries e se apaga o treino (com "Desfazer").
 //
 // Os cálculos vêm de progress.js; aqui só se desenha.
+// A comparação e os recordes são sempre com a mesma variante do exercício.
 
 import {
   TYPE_LABELS,
-  getPlan,
   exercisesFor,
+  optionalFor,
   findExercise,
   exerciseName,
   getAllWorkouts,
@@ -17,7 +18,17 @@ import {
   validSets,
   durationMs,
 } from './workouts.js';
-import { findPrevious, compareSet, recordsByWorkout, repRangeSummary, countSets } from './progress.js';
+import {
+  DEFAULT_VARIANT,
+  variantOf,
+  lastUsedVariant,
+  findPrevious,
+  compareSet,
+  recordsByWorkout,
+  repRangeSummary,
+  countSets,
+} from './progress.js';
+import { variantsOf, hasVariants, variantName } from './library.js';
 import {
   formatLongDate,
   formatDate,
@@ -72,7 +83,7 @@ async function render() {
       <div class="card"><p class="secondary">Este treino já não existe.</p></div>`;
     section.querySelector('#detail-back').addEventListener('click', state.onBack);
   } else if (state.editing) {
-    renderEdit(workouts[index]);
+    renderEdit(workouts, index);
   } else {
     renderView(workouts, index);
   }
@@ -103,20 +114,22 @@ function renderView(workouts, index) {
       : '';
   const absLine =
     workout.type === 'lower' && workout.abs !== null
-      ? `<p class="caption">${escapeHtml(getPlan().lowerOptional?.name ?? 'Abdominais')}: ${workout.abs ? 'sim' : 'não'}</p>`
+      ? `<p class="caption">${escapeHtml(optionalFor('lower')?.name ?? 'Abdominais')}: ${workout.abs ? 'sim' : 'não'}</p>`
       : '';
 
-  // A sessão anterior de cada exercício é a última ANTES deste treino (index).
+  // A sessão anterior de cada exercício é a última ANTES deste treino
+  // (index), na mesma variante.
   const exercisesHtml =
     workout.exercises.length > 0
       ? workout.exercises
-          .map((entry) =>
-            exerciseHtml(
+          .map((entry) => {
+            const variant = variantOf(entry);
+            return exerciseHtml(
               entry,
-              findPrevious(workouts, entry.id, index),
-              records.find((r) => r.exerciseId === entry.id),
-            ),
-          )
+              findPrevious(workouts, entry.id, variant, index),
+              records.find((r) => r.exerciseId === entry.id && r.variant === variant),
+            );
+          })
           .join('')
       : '<div class="card"><p class="secondary">Nenhuma série registada.</p></div>';
 
@@ -157,9 +170,23 @@ function renderView(workouts, index) {
   });
 }
 
+/** Nome da variante, nos exercícios que têm várias (ou se for outra que não a padrão). */
+function variantLabel(exerciseId, variant) {
+  return hasVariants(exerciseId) || variant !== DEFAULT_VARIANT ? variantName(exerciseId, variant) : '';
+}
+
+/** "3 × 6–8" (o alvo do plano, ou o da biblioteca), ou '' se não houver. */
+function targetText(exercise) {
+  return exercise?.repMax ? `${exercise.sets} × ${exercise.repMin}–${exercise.repMax}` : '';
+}
+
 function exerciseHtml(entry, previous, record) {
-  const exercise = findExercise(entry.id); // null se já não estiver no plano
-  const target = exercise ? `${exercise.sets} × ${exercise.repMin}–${exercise.repMax}` : '';
+  const exercise = findExercise(entry.id); // null se não estiver no plano nem na biblioteca
+  // Ex.: "Be-Fit · 3 × 6–8"
+  const target = [variantLabel(entry.id, variantOf(entry)), targetText(exercise)]
+    .filter(Boolean)
+    .map(escapeHtml)
+    .join(' · ');
   const previousText = previous
     ? `Anterior (${formatDate(previous.date)}): ${formatSets(previous.sets)}`
     : 'Primeira vez neste exercício';
@@ -197,12 +224,18 @@ function exerciseHtml(entry, previous, record) {
 // exercícios do plano, mesmo os que não foram registados, para se poder
 // acrescentar um que ficou esquecido. Só grava ao carregar em "Guardar".
 
-function renderEdit(workout) {
+function renderEdit(workouts, index) {
+  const workout = workouts[index];
   const planIds = exercisesFor(workout.type).map((e) => e.id);
   // Exercícios registados que já não estão no plano também aparecem.
   const extraIds = workout.exercises.map((e) => e.id).filter((id) => !planIds.includes(id));
   const blocks = [...planIds, ...extraIds]
-    .map((id) => editExerciseHtml(id, workout.exercises.find((e) => e.id === id)))
+    .map((id) => {
+      const entry = workout.exercises.find((e) => e.id === id);
+      // Exercício que não foi registado: a variante usada antes deste treino.
+      const variant = entry ? variantOf(entry) : lastUsedVariant(workouts, id, index);
+      return editExerciseHtml(id, entry, variant);
+    })
     .join('');
 
   section.innerHTML = `
@@ -235,22 +268,40 @@ function renderEdit(workout) {
   section.querySelector('#edit-save').addEventListener('click', () => save(workout));
 }
 
-function editExerciseHtml(id, entry) {
-  const exercise = findExercise(id);
-  const target = exercise ? `${exercise.sets} × ${exercise.repMin}–${exercise.repMax}` : '';
+function editExerciseHtml(id, entry, variant) {
+  const target = targetText(findExercise(id));
   const rows = (entry?.sets ?? []).map(editRowHtml).join('');
 
   return `
-    <div class="card edit-exercise" data-exercise="${escapeHtml(id)}">
+    <div class="card edit-exercise" data-exercise="${escapeHtml(id)}" data-variant="${escapeHtml(variant)}">
       <div class="card-head">
         <h2 class="ex-title">${escapeHtml(exerciseName(id))}</h2>
         <span class="caption tabular">${target}</span>
       </div>
+      ${editVariantHtml(id, variant)}
       <div class="edit-row edit-labels caption" aria-hidden="true">
         <span>Peso (kg)</span><span>Reps</span><span></span>
       </div>
       <div class="edit-sets">${rows}</div>
       <button class="btn-ghost add-set">+ Acrescentar série</button>
+    </div>`;
+}
+
+/**
+ * Seletor de variante de um exercício (só se tiver variantes), para
+ * corrigir um treino registado na variante errada. '' se não houver.
+ */
+function editVariantHtml(id, variant) {
+  const variants = [...variantsOf(id)];
+  if (!variants.some((v) => v.id === variant)) variants.push({ id: variant, name: variant });
+  if (variants.length < 2) return '';
+
+  const options = variants
+    .map((v) => `<option value="${escapeHtml(v.id)}" ${v.id === variant ? 'selected' : ''}>${escapeHtml(v.name)}</option>`)
+    .join('');
+  return `
+    <div class="select-wrap">
+      <select class="select edit-variant" aria-label="Variante de ${escapeHtml(exerciseName(id))}">${options}</select>
     </div>`;
 }
 
@@ -312,7 +363,9 @@ async function save(workout) {
     }
 
     const sets = validSets(rows);
-    if (sets.length > 0) exercises.push({ id: block.dataset.exercise, sets });
+    // A variante do seletor ou, se não houver seletor, a que já tinha.
+    const variant = block.querySelector('.edit-variant')?.value ?? block.dataset.variant;
+    if (sets.length > 0) exercises.push({ id: block.dataset.exercise, variant, sets });
   }
 
   workout.exercises = exercises;

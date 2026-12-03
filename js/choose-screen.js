@@ -1,13 +1,13 @@
 // Página de escolha: Upper ou Lower, antes de começar um treino.
 //
-// Os exercícios de cada tipo vêm sempre do plano (exercisesFor / getPlan),
+// Os exercícios de cada tipo vêm sempre do plano (exercisesFor / optionalFor),
 // nunca escritos aqui, para a futura edição do plano na app (v5) funcionar
 // sem mudanças nesta página.
 
 import {
   TYPE_LABELS,
-  getPlan,
   exercisesFor,
+  optionalFor,
   getAllWorkouts,
   findLastCompleted,
   findLastOfType,
@@ -53,7 +53,7 @@ function choiceHtml(type, last, isSuggested, now) {
   let exercisesText = count === 1 ? '1 exercício' : `${count} exercícios`;
 
   // Item opcional no fim do lower (os abdominais), também do plano.
-  const optional = type === 'lower' ? getPlan().lowerOptional : null;
+  const optional = optionalFor(type);
   if (optional) exercisesText += ` + ${escapeHtml(optional.name.toLowerCase())}`;
 
   const lastText = last ? `Última vez ${formatRelativeDay(last.startedAt, now)}` : 'Ainda não feito';

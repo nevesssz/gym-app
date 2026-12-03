@@ -973,6 +973,19 @@ body.with-tabbar main {
   gap: var(--space-half);
 }
 
+/* Nome do exercício e, à direita, o "+ Variante" (exercícios sem variantes). */
+.ex-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.ex-title-row .btn-ghost {
+  flex-shrink: 0;
+  margin-right: calc(-1 * var(--space-1));
+}
+
 .target {
   font-size: var(--text-sm);
   color: var(--color-text-2);
@@ -1118,4 +1131,37 @@ dialog form {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+/* Mensagem de erro de um formulário (ex.: nome repetido). Sem cor de
+   estado: texto normal, a negrito. Vazia, não ocupa espaço. */
+.dialog-error {
+  font-weight: var(--weight-bold);
+}
+
+.dialog-error:empty {
+  display: none;
+}
+
+/* Campo de texto com a etiqueta por cima (ex.: "Nova variante"). */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+}
+
+.text-input {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font);
+  font-size: var(--text-md); /* ≥ 16 px: o iOS não faz zoom */
+}
+
+.text-input::placeholder {
+  color: var(--color-text-2);
 }

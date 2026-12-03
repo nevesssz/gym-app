@@ -7,17 +7,48 @@
 //
 // `workouts` é sempre a lista do mais antigo para o mais recente, como sai
 // de getAllWorkouts().
+//
+// Variantes: os pesos de variantes diferentes do mesmo exercício (outro
+// ginásio, outros cabos) não se comparam. Por isso a sessão anterior, os
+// recordes e a evolução são sempre de um par (exercício, variante).
+
+// ---------- Variantes ----------
+
+/** Variante por defeito: a de todos os exercícios sem variantes e das sessões antigas. */
+export const DEFAULT_VARIANT = 'padrao';
+
+/**
+ * Variante de um exercício registado num treino. Os registos de antes das
+ * variantes não têm o campo: contam como a padrão. É esta regra que faz a
+ * migração (os treinos guardados nunca são reescritos).
+ */
+export function variantOf(entry) {
+  return entry.variant ?? DEFAULT_VARIANT;
+}
+
+/**
+ * Variante da sessão mais recente deste exercício (antes da posição
+ * `before`), ou a padrão se nunca foi feito. É a que fica escolhida ao
+ * abrir o exercício num treino novo.
+ */
+export function lastUsedVariant(workouts, exerciseId, before = workouts.length) {
+  for (let i = before - 1; i >= 0; i--) {
+    const entry = workouts[i].exercises.find((e) => e.id === exerciseId && e.sets.length > 0);
+    if (entry) return variantOf(entry);
+  }
+  return DEFAULT_VARIANT;
+}
 
 // ---------- Sessão anterior ----------
 
 /**
  * "Previous": as séries da sessão mais recente em que este exercício foi
- * registado, antes da posição `before` da lista (por defeito, até ao fim).
- * Devolve { date, sets } ou null se não houver.
+ * registado nesta variante, antes da posição `before` da lista (por
+ * defeito, até ao fim). Devolve { date, sets } ou null se não houver.
  */
-export function findPrevious(workouts, exerciseId, before = workouts.length) {
+export function findPrevious(workouts, exerciseId, variant, before = workouts.length) {
   for (let i = before - 1; i >= 0; i--) {
-    const entry = workouts[i].exercises.find((e) => e.id === exerciseId);
+    const entry = workouts[i].exercises.find((e) => e.id === exerciseId && variantOf(e) === variant);
     if (entry && entry.sets.length > 0) {
       return { date: workouts[i].startedAt, sets: entry.sets };
     }
@@ -76,7 +107,7 @@ export function repRangeSummary(workout, getExercise) {
   const summary = { below: 0, within: 0, above: 0 };
   for (const entry of workout.exercises) {
     const exercise = getExercise(entry.id);
-    if (!exercise) continue;
+    if (!exercise?.repMax) continue;
     for (const s of entry.sets) summary[repRange(s.reps, exercise)]++;
   }
   return summary;
@@ -95,14 +126,15 @@ export function countSets(workout) {
 // ---------- Evolução de um exercício (Estatísticas) ----------
 
 /**
- * Sessões de um exercício em treinos terminados, da mais antiga para a mais
- * recente: [{ workoutId, date, sets, best }], com best = bestSet(sets).
+ * Sessões de um exercício numa variante, em treinos terminados, da mais
+ * antiga para a mais recente: [{ workoutId, date, sets, best }], com
+ * best = bestSet(sets).
  */
-export function exerciseHistory(workouts, exerciseId) {
+export function exerciseHistory(workouts, exerciseId, variant) {
   const sessions = [];
   for (const w of workouts) {
     if (w.endedAt === null) continue;
-    const entry = w.exercises.find((e) => e.id === exerciseId);
+    const entry = w.exercises.find((e) => e.id === exerciseId && variantOf(e) === variant);
     if (entry && entry.sets.length > 0) {
       sessions.push({ workoutId: w.id, date: w.startedAt, sets: entry.sets, best: bestSet(entry.sets) });
     }
@@ -120,18 +152,30 @@ export function exercisesWithHistory(workouts) {
   return ids;
 }
 
+/** Variantes de um exercício com pelo menos uma série registada em treinos terminados. */
+export function variantsWithHistory(workouts, exerciseId) {
+  const variants = new Set();
+  for (const w of workouts) {
+    if (w.endedAt === null) continue;
+    for (const e of w.exercises) {
+      if (e.id === exerciseId && e.sets.length > 0) variants.add(variantOf(e));
+    }
+  }
+  return variants;
+}
+
 // ---------- Recordes ----------
 
 /**
- * Recordes de peso: treinos em que o maior peso de um exercício passou o
- * maior peso de todas as sessões anteriores. A primeira sessão de cada
- * exercício não conta (é o ponto de partida, não um recorde). Só contam
- * treinos terminados.
- * Devolve um Map: id do treino -> [{ exerciseId, kg, previousKg }], só com
- * os treinos que bateram algum recorde.
+ * Recordes de peso: treinos em que o maior peso de um exercício, numa
+ * variante, passou o maior peso de todas as sessões anteriores dessa
+ * variante. A primeira sessão de cada variante não conta (é o ponto de
+ * partida, não um recorde). Só contam treinos terminados.
+ * Devolve um Map: id do treino -> [{ exerciseId, variant, kg, previousKg }],
+ * só com os treinos que bateram algum recorde.
  */
 export function recordsByWorkout(workouts) {
-  const best = new Map(); // exerciseId -> maior peso até essa sessão
+  const best = new Map(); // (exercício, variante) -> maior peso até essa sessão
   const byWorkout = new Map();
 
   for (const w of workouts) {
@@ -139,13 +183,15 @@ export function recordsByWorkout(workouts) {
     for (const entry of w.exercises) {
       const top = bestSet(entry.sets);
       if (!top) continue;
-      const previousKg = best.get(entry.id);
+      const variant = variantOf(entry);
+      const key = JSON.stringify([entry.id, variant]); // chave única para o par
+      const previousKg = best.get(key);
       if (previousKg === undefined) {
-        best.set(entry.id, top.kg); // primeira vez: só fica como referência
+        best.set(key, top.kg); // primeira vez: só fica como referência
       } else if (top.kg > previousKg) {
         if (!byWorkout.has(w.id)) byWorkout.set(w.id, []);
-        byWorkout.get(w.id).push({ exerciseId: entry.id, kg: top.kg, previousKg });
-        best.set(entry.id, top.kg);
+        byWorkout.get(w.id).push({ exerciseId: entry.id, variant, kg: top.kg, previousKg });
+        best.set(key, top.kg);
       }
     }
   }
@@ -153,8 +199,9 @@ export function recordsByWorkout(workouts) {
 }
 
 /**
- * Os `limit` recordes mais recentes, no máximo um por exercício, do mais
- * recente para o mais antigo: [{ exerciseId, kg, previousKg, date }].
+ * Os `limit` recordes mais recentes, no máximo um por exercício (de
+ * qualquer variante), do mais recente para o mais antigo:
+ * [{ exerciseId, variant, kg, previousKg, date }].
  */
 export function recentRecords(workouts, limit = 3) {
   const byWorkout = recordsByWorkout(workouts);
