@@ -204,16 +204,28 @@ export function monthSummary(workouts, year, month) {
 
 // A sessão anterior, os recordes e as comparações estão em progress.js.
 
+/** Máximo de séries de um exercício no ecrã de treino (botão "+"). */
+export const MAX_SETS = 10;
+
+/**
+ * Quantas linhas (séries) mostra um exercício ao abri-lo: as escolhidas com
+ * − / + neste treino (`chosen`, ou undefined); senão as do alvo, ou mais se
+ * já houver mais séries registadas.
+ */
+export function rowCount(exercise, recorded, chosen) {
+  return chosen ?? Math.max(exercise.sets, recorded?.sets.length ?? 0);
+}
+
 /**
  * Valores que aparecem nas linhas de um exercício ao abri-lo.
  *  - Se já foi registado neste treino: os valores registados.
  *  - Senão: os da última sessão (previous).
  *  - Se for a primeira vez: tudo vazio (null).
- * Devolve sempre exatamente `exercise.sets` linhas { kg, reps }.
+ * Devolve sempre exatamente `count` linhas { kg, reps } (ver rowCount).
  */
-export function initialRows(exercise, recorded, previous) {
+export function initialRows(count, recorded, previous) {
   const rows = [];
-  for (let i = 0; i < exercise.sets; i++) {
+  for (let i = 0; i < count; i++) {
     if (recorded) {
       // Série que não chegou a ser registada: mantém o peso, reps vazias.
       const last = recorded.sets[recorded.sets.length - 1];
@@ -290,12 +302,12 @@ export async function finishWorkout(workout, abs) {
   workout.endedAt = new Date().toISOString();
   workout.abs = routineOf(workout).abs ? abs : null;
   await db.put('workouts', workout);
-  await db.remove('meta', 'activeExercise');
+  await clearActiveState();
 }
 
 export async function discardWorkout(workout) {
   await db.remove('workouts', workout.id);
-  await db.remove('meta', 'activeExercise');
+  await clearActiveState();
 }
 
 /**
@@ -311,9 +323,11 @@ export function importWorkouts(workouts) {
   return db.putMany('workouts', workouts);
 }
 
-// ---------- Posição no treino em curso (store meta) ----------
-// Guarda em que exercício ia o treino em curso, para retomar no sítio certo
-// se a app fechar. Fica fora do registo do treino para não mexer no modelo.
+// ---------- Estado do treino em curso (store meta) ----------
+// Em que exercício ia o treino em curso ('activeExercise') e quantas séries
+// tem cada exercício, se mudaram com − / + ('activeSets'), para retomar
+// como estava se a app fechar. Fica fora do registo do treino para não
+// mexer no modelo: o que foi planeado (routine) não muda.
 
 export async function getActiveIndex(workoutId) {
   const entry = await db.get('meta', 'activeExercise');
@@ -322,4 +336,19 @@ export async function getActiveIndex(workoutId) {
 
 export function setActiveIndex(workoutId, index) {
   return db.put('meta', { key: 'activeExercise', value: { workoutId, index } });
+}
+
+/** Séries escolhidas com − / + neste treino: { exerciseId: n } (vazio se nenhuma). */
+export async function getSetCounts(workoutId) {
+  const entry = await db.get('meta', 'activeSets');
+  return entry && entry.value.workoutId === workoutId ? entry.value.counts : {};
+}
+
+export function saveSetCounts(workoutId, counts) {
+  return db.put('meta', { key: 'activeSets', value: { workoutId, counts } });
+}
+
+async function clearActiveState() {
+  await db.remove('meta', 'activeExercise');
+  await db.remove('meta', 'activeSets');
 }

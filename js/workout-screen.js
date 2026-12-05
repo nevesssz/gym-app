@@ -7,18 +7,24 @@
 //  - Uma série só conta se tiver peso e pelo menos 1 rep.
 //  - Variantes: o previous, os valores pré-preenchidos e o "sobe o peso" são
 //    os da variante escolhida (os pesos não se comparam entre variantes).
+//  - Séries + / −: valem só para esta sessão (o treino guardado não muda).
+//    "−" tira a última; se tinha valores, mostra "Série removida · Desfazer".
 
 import {
+  MAX_SETS,
   routineOf,
   workoutName,
   workoutExercises,
   getAllWorkouts,
+  rowCount,
   initialRows,
   setExerciseSets,
   saveWorkout,
   finishWorkout,
   getActiveIndex,
   setActiveIndex,
+  getSetCounts,
+  saveSetCounts,
 } from './workouts.js';
 import { findPrevious, shouldIncrease, variantOf, lastUsedVariant } from './progress.js';
 import { variantsOf, stepFor, addVariant, exerciseName } from './library.js';
@@ -32,6 +38,7 @@ import {
   escapeHtml,
 } from './format.js';
 import { ask, askForm, tell } from './dialog.js';
+import { showToast, hideToast } from './toast.js';
 
 const section = document.getElementById('workout');
 
@@ -44,6 +51,7 @@ let state = null;
 //   index,      exercício atual
 //   variant,    variante do exercício atual
 //   chosen,     variantes escolhidas no seletor e ainda sem séries: { exerciseId: variant }
+//   setCounts,  séries escolhidas com − / + neste treino: { exerciseId: n }
 //   rows,       valores à vista: [{ kg, reps }, ...] (null = vazio)
 //   timerId,
 //   onExit,     função para voltar ao ecrã principal
@@ -56,6 +64,7 @@ export async function openWorkout(workout, { onExit }) {
   // do treino guardado com o mesmo id, ver routineOf).
   const exercises = workoutExercises(workout);
   const savedIndex = await getActiveIndex(workout.id);
+  const setCounts = await getSetCounts(workout.id);
 
   state = {
     workout,
@@ -64,6 +73,7 @@ export async function openWorkout(workout, { onExit }) {
     index: Math.min(savedIndex, exercises.length - 1),
     variant: null,
     chosen: {},
+    setCounts,
     rows: [],
     timerId: null,
     onExit,
@@ -92,6 +102,7 @@ export async function openWorkout(workout, { onExit }) {
   // os eventos são apanhados no contentor (delegação de eventos).
   const body = section.querySelector('#wk-body');
   body.addEventListener('click', onStepClick);
+  body.addEventListener('click', onSetCountClick);
   body.addEventListener('click', onAddVariantClick);
   body.addEventListener('change', onInputChange);
   body.addEventListener('change', onVariantSelect);
@@ -122,6 +133,7 @@ document.addEventListener('visibilitychange', updateTimer);
 
 function leave() {
   clearInterval(state.timerId);
+  hideToast(); // "Série removida · Desfazer" só vale neste ecrã
   const { onExit } = state;
   state = null;
   onExit();
@@ -142,7 +154,7 @@ function renderExercise() {
     ? variantOf(recorded)
     : state.chosen[exercise.id] ?? lastUsedVariant(state.history, exercise.id);
   const previous = findPrevious(state.history, exercise.id, state.variant);
-  state.rows = initialRows(exercise, recorded, previous);
+  state.rows = initialRows(rowCount(exercise, recorded, state.setCounts[exercise.id]), recorded, previous);
 
   const body = section.querySelector('#wk-body');
   const increase = shouldIncrease(previous, exercise)
@@ -162,15 +174,9 @@ function renderExercise() {
     </div>
     ${variantSelect}
     ${previousHtml(previous)}
-    <div class="sets">
-      <div class="set-fields sets-head caption">
-        <span>Peso (kg)</span>
-        <span>Reps</span>
-      </div>
-      ${state.rows.map((_, i) => setRowHtml(i)).join('')}
-    </div>
+    <div class="sets" id="wk-sets"></div>
   `;
-  refreshInputs();
+  renderSets();
 
   // Etiqueta "Upper · 3/8" no topo (um nome comprido corta-se; o contador fica).
   section.querySelector('#wk-name').textContent = workoutName(state.workout);
@@ -216,6 +222,30 @@ function previousHtml(previous) {
     </div>`;
 }
 
+/**
+ * Desenha as linhas das séries (state.rows) e, por baixo, o "Séries − n +".
+ * Também é chamada sozinha quando se acrescenta ou tira uma série, sem
+ * redesenhar o resto do exercício nem voltar ao topo.
+ */
+function renderSets() {
+  const n = state.rows.length;
+  section.querySelector('#wk-sets').innerHTML = `
+    <div class="set-fields sets-head caption">
+      <span>Peso (kg)</span>
+      <span>Reps</span>
+    </div>
+    ${state.rows.map((_, i) => setRowHtml(i)).join('')}
+    <div class="set-fields set-count">
+      <span class="caption">Séries neste treino</span>
+      <div class="stepper">
+        <button class="step" id="wk-set-remove" aria-label="Tirar a última série" ${n <= 1 ? 'disabled' : ''}>−</button>
+        <span class="set-count-value tabular" aria-live="polite">${n}</span>
+        <button class="step" id="wk-set-add" aria-label="Acrescentar uma série" ${n >= MAX_SETS ? 'disabled' : ''}>+</button>
+      </div>
+    </div>`;
+  refreshInputs();
+}
+
 function setRowHtml(i) {
   const n = i + 1;
   return `
@@ -249,7 +279,8 @@ function refreshInputs() {
 // ---------- Alterar valores ----------
 
 function onStepClick(event) {
-  const button = event.target.closest('.step');
+  // Só os − / + de uma série (os de "Séries neste treino" não têm data-set).
+  const button = event.target.closest('.step[data-set]');
   if (!button) return;
 
   const i = Number(button.dataset.set);
@@ -323,6 +354,62 @@ function setValue(i, field, value) {
 function saveCurrent() {
   setExerciseSets(state.workout, currentExercise().id, state.variant, state.rows);
   saveWorkout(state.workout).catch(showSaveError);
+}
+
+// ---------- Séries + / − (só neste treino) ----------
+
+function onSetCountClick(event) {
+  if (event.target.closest('#wk-set-add')) addSet();
+  else if (event.target.closest('#wk-set-remove')) removeSet();
+}
+
+/** Acrescenta uma série no fim, com o peso da última e as reps vazias. */
+function addSet() {
+  if (state.rows.length >= MAX_SETS) return;
+  const last = state.rows[state.rows.length - 1];
+  state.rows.push({ kg: last?.kg ?? null, reps: null });
+  // Sem reps ainda não conta, por isso não há nada para gravar no treino.
+  setCountChanged({ save: false });
+}
+
+/**
+ * Tira a última série. Se tinha valores à vista (mesmo pré-preenchidos),
+ * mostra "Série removida · Desfazer"; vazia, sai sem aviso.
+ */
+function removeSet() {
+  if (state.rows.length <= 1) return;
+  const exerciseId = currentExercise().id;
+  // Só se grava se o exercício já estiver registado neste treino: assim
+  // tirar uma série não regista os valores pré-preenchidos das outras
+  // (como no "Saltar").
+  const recorded = state.workout.exercises.some((e) => e.id === exerciseId);
+  const removed = state.rows.pop();
+  setCountChanged({ save: recorded });
+
+  if (removed.kg === null && removed.reps === null) {
+    hideToast();
+    return;
+  }
+  showToast('Série removida', {
+    actionLabel: 'Desfazer',
+    onAction: () => {
+      // O aviso sai ao mudar de exercício, mas por segurança confirma-se.
+      if (!state || currentExercise().id !== exerciseId || state.rows.length >= MAX_SETS) return;
+      state.rows.push(removed);
+      setCountChanged({ save: recorded });
+    },
+  });
+}
+
+/**
+ * Depois de mudar o nº de séries: guarda-o (para retomar igual se a app
+ * fechar), redesenha as linhas e, se `save`, grava o exercício.
+ */
+function setCountChanged({ save }) {
+  state.setCounts[currentExercise().id] = state.rows.length;
+  saveSetCounts(state.workout.id, state.setCounts).catch(showSaveError);
+  renderSets();
+  if (save) saveCurrent();
 }
 
 // ---------- Variantes ----------
@@ -411,6 +498,7 @@ function isLast() {
 function goTo(index) {
   if (index < 0 || index >= state.exercises.length) return;
   state.index = index;
+  hideToast(); // o "Desfazer" era do exercício anterior
   // Desenha primeiro (síncrono) e só depois grava a posição, para que um
   // segundo toque rápido já encontre o ecrã e o estado certos.
   renderExercise();

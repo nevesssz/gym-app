@@ -1043,6 +1043,13 @@ input:focus-visible {
   background: var(--color-raised);
 }
 
+/* Ecrãs sem barra de separadores (ex.: "Série removida" no treino): fica
+   por cima da barra de baixo do ecrã (.bottom-bar: botão + 16 px em cima e
+   em baixo + margem segura). */
+body:not(.with-tabbar) .toast {
+  bottom: calc(var(--tap) + 2 * var(--space-2) + env(safe-area-inset-bottom) + var(--space-1));
+}
+
 .toast[hidden] {
   display: none;
 }
@@ -1233,6 +1240,19 @@ body.with-tabbar main {
 
 .sets-head {
   text-align: center;
+}
+
+/* "Séries neste treino  − 3 +": o − / + fica por baixo das reps. */
+.set-count {
+  align-items: center;
+}
+
+/* O número de séries: com o tamanho dos campos, mas sem moldura (não se escreve). */
+.set-count-value {
+  display: grid;
+  place-items: center;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
 }
 
 /* − valor + : controlo compacto, por isso usa --space-half. */

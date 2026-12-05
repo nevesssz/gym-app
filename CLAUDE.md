@@ -173,6 +173,12 @@ Fluxo para começar um treino: Início → "Começar treino" → página de esco
   - Botões − / + para as reps (passo 1) e para o peso (passo = `step` do exercício).
   - Valores **pré-preenchidos com os da última sessão** (ou vazios se for a primeira vez).
   - Tocar no número abre a edição manual (teclado numérico; aceitar vírgula ou ponto decimal).
+- **Séries + / −** ("Séries neste treino − n +", por baixo das séries): valem só para esta sessão (o treino guardado e o `routine` do treino feito não mudam; o resumo no fim pergunta se se quer atualizar o treino).
+  - "+" acrescenta uma série no fim, com o peso da última e as reps vazias (só conta quando tiver reps). "−" tira a última. Mínimo 1, máximo 10 (`MAX_SETS`).
+  - Se a série tirada tinha peso ou reps à vista (mesmo pré-preenchidos), mostra "Série removida · Desfazer" durante 6 s, por cima da barra de baixo; o aviso sai ao mudar de exercício ou ao sair. Vazia, sai sem aviso.
+  - Tirar uma série só grava o exercício se ele já estiver registado neste treino (não regista os valores pré-preenchidos das outras, como o "Saltar").
+  - O nº de séries escolhido fica no `meta` (chave `activeSets`, ao lado da posição no treino, `activeExercise`) para retomar igual se a app fechar; as duas chaves apagam-se ao terminar ou descartar o treino.
+  - Ao abrir um exercício: o nº escolhido com − / +; senão o do alvo, ou mais se já houver mais séries registadas (`rowCount`).
 - **Dupla progressão:** se na última sessão todas as séries chegaram a `repMax`, mostrar a indicação "sobe o peso".
 - **Variante:** seletor (`<select>` nativo) entre o alvo e o previous, só nos exercícios com variantes; a última opção é "＋ Nova variante…". Nos exercícios sem variantes há um "+ Variante" ao lado do nome para criar a primeira (cria também a "Padrão").
   - Ao abrir o exercício: a variante já registada neste treino; senão, a da última sessão desse exercício (calculada, não guardada).
