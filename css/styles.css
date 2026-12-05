@@ -342,17 +342,42 @@ input:focus-visible {
   stroke-linecap: round;
 }
 
-/* Streak: número grande de semanas seguidas. */
-.streak-count {
+/* Foguinhos: chama + número grande. A chama mede 1em (o tamanho do número). */
+.flame-count {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   font-size: var(--text-xl);
   font-weight: var(--weight-bold);
   line-height: 1.2;
 }
 
-.streak-count small {
+.flame-count small {
   font-size: var(--text-sm);
   font-weight: var(--weight-regular);
   color: var(--color-text-2);
+}
+
+.flame-count svg {
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Sem foguinhos (ainda não começou ou perderam-se): chama apagada. */
+.flame-count.is-out svg {
+  stroke: var(--color-text-2);
+}
+
+/* "2/4" no cartão da semana. */
+.week-count {
+  color: var(--color-text);
+  font-weight: var(--weight-bold);
 }
 
 .stat-value {
@@ -384,7 +409,7 @@ input:focus-visible {
   background: var(--color-accent);
 }
 
-/* Versão mais grossa, no cartão da streak. */
+/* Versão mais grossa, no cartão da semana. */
 .week-bar-lg span {
   height: var(--space-1);
 }

@@ -122,18 +122,19 @@ Cada treino é um registo independente (preparado para mais tarde ser um ficheir
 ### Ecrã principal
 De cima para baixo:
 - Cabeçalho: logo Δ pequeno + "Delta Growth", com a data por baixo.
-- Cartão da streak semanal (regras abaixo): semanas seguidas, quantas foram perfeitas e o progresso da semana em curso (4 marcadores; "2/3", "Semana garantida" aos 3, "Semana perfeita" aos 4).
+- Cartão dos foguinhos (regras abaixo): chama (traço na cor de destaque; cinzenta com 0), o número e o prazo para não os perder ("Treina até terça-feira", "Treina até amanhã", "Treina hoje para não os perderes"). Com 0: "O primeiro treino acende o primeiro foguinho" ou, se já houve treinos, "Treina para recomeçar a contagem".
+- Cartão da semana em curso (seg–dom), só com o progresso: "Esta semana · 2/4" e 4 marcadores; aos 4 ou mais, "Semana perfeita".
 - Botão "Começar treino", que abre a página de escolha. Se houver um treino por terminar, em vez dele: "Continuar treino" e "Descartar treino" (pede confirmação).
 - Grelha de atividade estilo GitHub, só HTML + CSS: colunas = últimas 16 semanas (a atual à direita), linhas = seg–dom. Dia com treino terminado pintado com a cor de destaque (o nome do treino no `title`); dia atual com contorno; dias futuros vazios. Os quadrados encolhem com a largura (frações), por isso a grelha cabe em qualquer iPhone. É só de leitura.
 - Cartão "Recordes recentes": os 3 últimos recordes, no máximo um por exercício, com data relativa e quanto subiu. Recorde = sessão em que o maior peso de um exercício passa o maior peso de todas as sessões anteriores; a primeira sessão de cada exercício não conta.
 
-### Streak semanal
-- Conta **semanas seguidas (segunda a domingo) com pelo menos 3 treinos terminados**. Semanas com 4 ou mais são "perfeitas".
-- É **sempre calculada a partir dos treinos** (`computeStreak` em `js/workouts.js`), nunca guardada.
-- A **semana em curso não quebra a streak**: enquanto tiver menos de 3, a streak vale as semanas anteriores; ao chegar a 3 ("semana garantida") passa a contar também.
-- Uma semana passada com menos de 3 treinos (incluindo nenhum) quebra a streak.
-- Primeiro treino de sempre: a streak é 0 até essa semana chegar a 3.
-- Só contam treinos terminados (o treino a meio conta quando terminar), pela data de início na hora local. Dois treinos no mesmo dia contam como dois.
+### Foguinhos
+Substituíram a streak semanal (semanas seguidas com 3 ou mais treinos), que já não existe.
+- **Cada treino terminado soma 1.** Dois treinos no mesmo dia somam 2.
+- A contagem **perde-se quando passam 3 dias de calendário seguidos sem treinar**: podem-se 2 dias de descanso seguidos. Entre dois dias com treino há no máximo 3 dias de distância (treino no sábado → ainda dá na terça; na quarta já são 0). O prazo é o dia do último treino + 3 (`REST_DAYS_ALLOWED` = 2).
+- São **sempre calculados a partir dos treinos** (`computeFlames` em `js/workouts.js`), nunca guardados: editar, apagar ou importar treinos atualiza-os sozinho.
+- Só contam treinos terminados (o treino a meio conta quando terminar), pela data de início na hora local: um treino que passa a meia-noite conta no dia em que começou.
+- Os dias comparam-se pelo ano/mês/dia locais (`dayNumber`, com `Date.UTC`), nunca dividindo milissegundos por 24 h: os dias da mudança de hora têm 23 h (fim de março) ou 25 h (fim de outubro).
 
 ### Página de escolha (`js/choose-screen.js`)
 - Aberta por "Começar treino"; "‹ Voltar" regressa ao ecrã principal.
@@ -212,7 +213,7 @@ Só contam treinos terminados. Sem nenhum, o separador mostra apenas um cartão 
   - Importar a biblioteca e os treinos guardados segue a regra dos treinos: **nada é apagado; nos `id` repetidos ganha o ficheiro**, e as variantes juntam-se (as que só existem no dispositivo ficam). Ordem: biblioteca, treinos guardados, treinos feitos.
 
 ### Cálculos (`js/progress.js`)
-Sessão anterior, variante da última sessão (`lastUsedVariant`), "sobe o peso", melhor série, recordes, comparação entre séries, resumo das reps, sessões de um exercício (`exerciseHistory`) e 1RM estimado (`estimatedOneRepMax`) estão em `js/progress.js`: só funções puras (sem DOM nem base de dados), usadas no treino, na pré-visualização, no ecrã principal, no Histórico e nas Estatísticas. Tudo o que compara pesos recebe a variante: a primeira sessão de cada (exercício, variante) é o ponto de partida dos recordes, e os "Recordes recentes" mostram no máximo um por exercício, com o nome da variante quando não é a padrão. As regras de semanas e meses (streak, dias com treino, resumo do mês) estão em `js/workouts.js`. Nada disto se guarda: calcula-se sempre a partir dos treinos, por isso editar ou apagar um treino atualiza tudo sozinho.
+Sessão anterior, variante da última sessão (`lastUsedVariant`), "sobe o peso", melhor série, recordes, comparação entre séries, resumo das reps, sessões de um exercício (`exerciseHistory`) e 1RM estimado (`estimatedOneRepMax`) estão em `js/progress.js`: só funções puras (sem DOM nem base de dados), usadas no treino, na pré-visualização, no ecrã principal, no Histórico e nas Estatísticas. Tudo o que compara pesos recebe a variante: a primeira sessão de cada (exercício, variante) é o ponto de partida dos recordes, e os "Recordes recentes" mostram no máximo um por exercício, com o nome da variante quando não é a padrão. As regras de dias, semanas e meses (foguinhos, progresso da semana, dias com treino, resumo do mês) estão em `js/workouts.js`. Nada disto se guarda: calcula-se sempre a partir dos treinos, por isso editar ou apagar um treino atualiza tudo sozinho.
 
 ## Fases
 

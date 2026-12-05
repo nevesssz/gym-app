@@ -9,8 +9,8 @@ import { findRoutine, snapshotOf } from './routines.js';
 /** Objetivo semanal de treinos (ver CLAUDE.md: 4 por semana). */
 export const WEEKLY_GOAL = 4;
 
-/** Mínimo de treinos numa semana para a streak continuar (ver CLAUDE.md). */
-export const STREAK_MIN = 3;
+/** Dias de descanso seguidos que não fazem perder os foguinhos (ver CLAUDE.md). */
+export const REST_DAYS_ALLOWED = 2;
 
 // ---------- O que estava planeado num treino feito ----------
 // Os registos novos guardam em `routine` uma cópia do treino que se fez
@@ -94,44 +94,51 @@ function countPerWeek(workouts) {
   return perWeek;
 }
 
+/** Treinos terminados na semana (seg–dom) de `now`, para o progresso "x/4". */
+export function countThisWeek(workouts, now = new Date()) {
+  return countPerWeek(workouts).get(weekKey(now)) ?? 0;
+}
+
 /**
- * Streak semanal: semanas seguidas (seg–dom) com pelo menos STREAK_MIN
- * treinos terminados. Calculada sempre a partir dos treinos, nunca guardada.
- *  - A semana em curso não quebra a streak: só soma quando chegar a 3.
- *  - Semana com WEEKLY_GOAL (4) ou mais treinos = "perfeita".
- *  - Conta a data de início do treino, na hora local.
- * Devolve { weeks, perfect, thisWeek, secured }:
- *  weeks = semanas da streak, perfect = quantas delas foram perfeitas,
- *  thisWeek = treinos terminados esta semana, secured = esta semana já conta.
+ * Número do dia de calendário (hora local). Dias seguidos dão números
+ * seguidos, mesmo com mudança de hora: Date.UTC recebe o ano/mês/dia locais
+ * e, em UTC, todos os dias têm 24 h. (Dividir por 24 h a diferença entre duas
+ * meias-noites locais falha: o 29/03 tem 23 h e o 25/10 tem 25 h.)
  */
-export function computeStreak(workouts, now = new Date()) {
-  // 1. Treinos terminados de cada semana.
-  const perWeek = countPerWeek(workouts);
+function dayNumber(date) {
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000;
+}
 
-  const thisWeek = perWeek.get(weekKey(now)) ?? 0;
-  const secured = thisWeek >= STREAK_MIN;
+/**
+ * Foguinhos: cada treino terminado soma 1; a contagem perde-se quando passam
+ * 3 dias de calendário seguidos sem treinar (2 de descanso podem-se).
+ * Calculados sempre a partir dos treinos, nunca guardados.
+ *  - Conta a data de início do treino, na hora local (um treino que passa a
+ *    meia-noite conta no dia em que começou). Dois no mesmo dia somam 2.
+ *  - O treino a meio só conta quando terminar.
+ * Devolve { count, daysLeft, deadline }:
+ *   count    = foguinhos atuais (0 sem treinos ou depois de se perderem);
+ *   daysLeft = dias até ao último dia em que treinar ainda os mantém (0 = hoje);
+ *   deadline = esse dia (Date às 00:00 locais). null quando count é 0.
+ */
+export function computeFlames(workouts, now = new Date()) {
+  const maxGap = REST_DAYS_ALLOWED + 1; // de um dia de treino ao seguinte: no máximo 3
+  let count = 0;
+  let last = null; // início do último treino terminado
 
-  // 2. Recuar a partir da semana passada enquanto cada semana tiver ≥ 3.
-  //    Pára na primeira que não chegue (uma semana sem treinos tem 0).
-  let weeks = 0;
-  let perfect = 0;
-  const monday = startOfWeek(now);
-  for (;;) {
-    // setDate, e não "menos 7 dias em ms": assim não falha na mudança de hora.
-    monday.setDate(monday.getDate() - 7);
-    const count = perWeek.get(weekKey(monday)) ?? 0;
-    if (count < STREAK_MIN) break;
-    weeks++;
-    if (count >= WEEKLY_GOAL) perfect++;
+  for (const w of workouts) {
+    // do mais antigo para o mais recente
+    if (w.endedAt === null) continue;
+    const start = new Date(w.startedAt);
+    if (last && dayNumber(start) - dayNumber(last) > maxGap) count = 0; // tinham-se perdido
+    count++;
+    last = start;
   }
 
-  // 3. A semana em curso só entra quando já está garantida.
-  if (secured) {
-    weeks++;
-    if (thisWeek >= WEEKLY_GOAL) perfect++;
-  }
-
-  return { weeks, perfect, thisWeek, secured };
+  const daysLeft = last ? dayNumber(last) + maxGap - dayNumber(now) : -1;
+  if (daysLeft < 0) return { count: 0, daysLeft: null, deadline: null };
+  const deadline = new Date(last.getFullYear(), last.getMonth(), last.getDate() + maxGap);
+  return { count, daysLeft, deadline };
 }
 
 /**

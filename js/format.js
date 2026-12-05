@@ -56,6 +56,13 @@ export function formatLongDate(date) {
   return longDateFormat.format(date);
 }
 
+const weekdayFormat = new Intl.DateTimeFormat('pt-PT', { weekday: 'long' });
+
+/** Data -> "terça-feira" */
+export function formatWeekday(date) {
+  return weekdayFormat.format(date);
+}
+
 const monthFormat = new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric' });
 
 /** Data -> "Dezembro de 2026" */

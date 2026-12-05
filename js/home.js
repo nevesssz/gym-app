@@ -1,12 +1,12 @@
-// Ecrã principal: streak semanal, começar (ou continuar) um treino,
-// grelha de atividade e recordes recentes.
+// Ecrã principal: foguinhos, progresso da semana, começar (ou continuar) um
+// treino, grelha de atividade e recordes recentes.
 
 import {
   WEEKLY_GOAL,
-  STREAK_MIN,
   getAllWorkouts,
   findActiveWorkout,
-  computeStreak,
+  computeFlames,
+  countThisWeek,
   trainedDays,
   workoutName,
   startOfWeek,
@@ -22,6 +22,7 @@ import {
   formatMinutes,
   formatKg,
   formatRelativeDay,
+  formatWeekday,
   capitalize,
   dateStamp,
   roundKg,
@@ -43,6 +44,12 @@ const LOGO_SVG = `
     <path d="M45 65 L62 65 L50 44 L38 65"/>
   </svg>`;
 
+// Chama dos foguinhos, em traço como os ícones dos separadores.
+const FLAME_SVG = `
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 3c.6 3.6 5.5 6.2 5.5 12.5a5.5 5.5 0 0 1-11 0c0-2.4 1.1-4.2 2.4-5.5.3 2 1.3 3.1 2.6 3.5C10.6 10 10.7 6.2 12 3z"/>
+  </svg>`;
+
 /**
  * Desenha o ecrã principal.
  * `onStart()` abre a página de escolha (os treinos guardados).
@@ -58,7 +65,8 @@ export async function renderHome({ onStart, onOpenWorkout }) {
       <h1 class="title brand">${LOGO_SVG}Delta Growth</h1>
       <p class="caption">${formatLongDate(now)}</p>
     </header>
-    ${streakCardHtml(computeStreak(workouts, now))}
+    ${flamesCardHtml(computeFlames(workouts, now), workouts.some((w) => w.endedAt !== null))}
+    ${weekCardHtml(countThisWeek(workouts, now))}
     ${active ? activeHtml(active) : '<button class="btn btn-primary" id="start">Começar treino</button>'}
     ${activityCardHtml(trainedDays(workouts), now)}
     ${recordsCardHtml(recentRecords(workouts), now)}
@@ -85,31 +93,51 @@ export async function renderHome({ onStart, onOpenWorkout }) {
   }
 }
 
-// ---------- Streak semanal ----------
+// ---------- Foguinhos ----------
 
-function streakCardHtml({ weeks, perfect, thisWeek, secured }) {
-  // Um marcador por treino do objetivo (4); o 3.º garante a semana.
+/**
+ * `flames`: o resultado de computeFlames. `hasHistory`: já houve treinos
+ * terminados (com 0 foguinhos, perderam-se; sem treinos, ainda não começou).
+ */
+function flamesCardHtml({ count, daysLeft, deadline }, hasHistory) {
+  let hint;
+  if (count === 0) {
+    hint = hasHistory ? 'Treina para recomeçar a contagem' : 'O primeiro treino acende o primeiro foguinho';
+  } else if (daysLeft === 0) {
+    hint = '<span class="accent-text">Treina hoje para não os perderes</span>';
+  } else if (daysLeft === 1) {
+    hint = 'Treina até amanhã';
+  } else {
+    hint = `Treina até ${formatWeekday(deadline)}`;
+  }
+
+  return `
+    <div class="card">
+      <p class="flame-count${count === 0 ? ' is-out' : ''}">
+        ${FLAME_SVG}
+        <span class="tabular">${count} <small>${count === 1 ? 'foguinho' : 'foguinhos'}</small></span>
+      </p>
+      <p class="caption">${hint}</p>
+    </div>`;
+}
+
+// ---------- Progresso da semana ----------
+
+function weekCardHtml(thisWeek) {
+  // Um marcador por treino do objetivo (4).
   let markers = '';
   for (let i = 0; i < WEEKLY_GOAL; i++) {
     markers += `<span class="${i < thisWeek ? 'done' : ''}"></span>`;
   }
-
-  let status;
-  if (thisWeek >= WEEKLY_GOAL) status = '<span class="accent-text">Semana perfeita</span>';
-  else if (secured) status = '<span class="accent-text">Semana garantida</span>';
-  else status = `Esta semana <span class="tabular">${thisWeek}/${STREAK_MIN}</span>`;
-
-  const weeksText = weeks === 1 ? 'semana' : 'semanas';
-  const perfectText = perfect === 1 ? '1 perfeita' : `${perfect} perfeitas`;
+  const perfect = thisWeek >= WEEKLY_GOAL ? '<span class="accent-text">Semana perfeita</span> · ' : '';
 
   return `
     <div class="card">
-      <p class="caption">Semanas seguidas com ${STREAK_MIN} ou mais treinos</p>
-      <p class="streak-count tabular">
-        ${weeks} <small>${weeksText}${perfect > 0 ? ` · ${perfectText}` : ''}</small>
-      </p>
+      <div class="card-head">
+        <p class="caption">Esta semana</p>
+        <p class="caption">${perfect}<span class="week-count tabular">${thisWeek}/${WEEKLY_GOAL}</span></p>
+      </div>
       <div class="week-bar week-bar-lg" aria-hidden="true">${markers}</div>
-      <p class="caption">${status}</p>
     </div>`;
 }
 
