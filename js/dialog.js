@@ -56,7 +56,8 @@ export function tell(message, detail = '') {
 
 /**
  * Pergunta com campos de texto (ex.: o nome de uma variante nova).
- *   fields: [{ name, label, value?, placeholder?, inputmode? }]
+ *   fields: [{ name, label, value?, placeholder?, inputmode?, type?, max? }]
+ *     type: ex. 'date' (o seletor de datas do sistema); max: o valor máximo.
  *   validate(values): devolve a mensagem de erro, ou '' se estiver tudo bem.
  *     Com erro, a caixa fica aberta e mostra a mensagem.
  * Devolve { [name]: texto sem espaços nas pontas }, ou null se cancelar.
@@ -86,6 +87,8 @@ export function askForm(message, fields, { detail = '', confirmLabel = 'OK', val
     caption.textContent = f.label;
     const input = document.createElement('input');
     input.className = 'text-input';
+    if (f.type) input.type = f.type;
+    if (f.max) input.max = f.max;
     input.autocomplete = 'off';
     input.value = f.value ?? '';
     input.placeholder = f.placeholder ?? '';

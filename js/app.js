@@ -14,6 +14,7 @@ import { renderSummary } from './summary-screen.js';
 import { renderStats } from './stats-screen.js';
 import { renderHistory } from './history-screen.js';
 import { openWorkoutDetail } from './history-detail.js';
+import { openProfile } from './profile-screen.js';
 import { showToast, hideToast } from './toast.js';
 import { registerServiceWorker, applyUpdate } from './pwa.js';
 
@@ -31,11 +32,12 @@ const screens = {
   stats: document.getElementById('stats'),
   history: document.getElementById('history'),
   detail: document.getElementById('detail'),
+  profile: document.getElementById('profile'),
 };
 
 // Ecrãs que não são um separador: qual separador fica ativo neles.
 // O do detalhe muda conforme se abriu no Histórico ou nas Estatísticas (goDetail).
-const parentTab = { choose: 'home', preview: 'home', detail: 'history' };
+const parentTab = { choose: 'home', preview: 'home', detail: 'history', profile: 'history' };
 
 // Ecrã onde está o aviso "Treino apagado · Desfazer" (o toast sai ao mudar de ecrã).
 let toastScreen = null;
@@ -177,8 +179,14 @@ async function goStats({ keepMonth = false } = {}) {
 }
 
 async function goHistory() {
-  await renderHistory({ onOpen: (id) => goDetail(id, 'history') });
+  await renderHistory({ onOpen: (id) => goDetail(id, 'history'), onOpenProfile: goProfile });
   showScreen('history');
+}
+
+/** Perfil, aberto no topo do Histórico. */
+async function goProfile() {
+  await openProfile({ onBack: goHistory });
+  showScreen('profile');
 }
 
 // De onde se pode abrir o detalhe de um treino, e como se volta para lá.

@@ -23,6 +23,7 @@ O repositório é **público** (GitHub Pages): tudo o que for commitado fica vis
 - **Nunca commitar tokens, credenciais nem exports de dados** (ex.: as cópias `delta-AAAA-MM-DD.json` da secção "Cópia de segurança" do Histórico).
 - O token da sincronização (v4) fica só no dispositivo, guardado pela app; nunca no código, em `plan.json` nem noutro ficheiro do repositório.
 - Os treinos vivem no IndexedDB do dispositivo (e, na v4, no repositório privado `gym-data`), nunca neste repositório.
+- **O perfil (nome, altura, data de nascimento, pesagens) é dado pessoal:** fica só no IndexedDB do dispositivo e nas cópias de segurança. Nunca no código, em ficheiros do repositório, em valores por defeito, em comentários nem em exemplos (o perfil vazio é tudo `null` / `[]`). Nos testes usam-se valores inventados.
 - `exercises.json` e `plan.json` são públicos (incluem, por exemplo, nomes de ginásios nas variantes). As variantes, os exercícios criados, os treinos guardados e outras alterações feitas na app ficam só no IndexedDB do dispositivo.
 - Se alguma coisa sensível chegar a ser commitada, apagá-la num commit novo não chega (fica no histórico): o token tem de ser revogado.
 
@@ -56,7 +57,7 @@ Tudo está definido em variáveis no topo de `css/styles.css`. **Não usar cores
 - **Tipografia:** fonte do sistema (`--font`). Tamanhos `--text-xs` a `--text-xl` (13, 15, 17, 22, 28 px); pesos 400 e 600. Números com `tabular-nums` (classe `.tabular`). Campos de texto com pelo menos 16 px (o iOS faz zoom abaixo disso).
 - **Toque:** alvos com `--tap-min` (48 px) no mínimo; botões normais com `--tap` (56 px).
 - **Componentes:** `.btn` (secundário), `.btn-primary` (no máximo um por ecrã), `.btn-ghost`, `.card` (com `.card-head` para título + valor), `.card-button` (cartão inteiro tocável), `.tag` / `.tag-accent`, `.accent-text`, `.week-bar` (marcadores), `.bottom-bar` (barra fixa em baixo com a ação do ecrã; `.bottom-bar-tabbar` quando há barra de separadores), `.toast` (aviso com "Desfazer"), `.segmented` / `.segment`, `.select` (dentro de `.select-wrap`, que desenha a seta), `.progress` (barra de progresso), `.month-nav` (‹ mês ›), `.calendar` / `.cal-day`, `.caption`, `.title`, `.field` + `.text-input` (campo com etiqueta), `.form-row` (campos lado a lado), `.form-error` (erro de um formulário, sem cor de estado), `.routine-list` / `.routine-item` (lista com ↑ ↓ ×, `js/exercise-list.js`), `.pick-item` (exercício do seletor, com a marca de escolhido).
-- **Navegação:** barra de separadores fixa em baixo (Treino, Estatísticas, Histórico), que respeita a margem segura do iPhone. Fica escondida no ecrã de treino, no resumo do treino, na pré-visualização, no editor de treinos e no seletor de exercícios, que têm a sua própria barra em baixo. Nos sub-ecrãs (página de escolha, detalhe de um treino) fica visível, com o separador de onde vieram ativo, e há um "‹ Voltar" / "‹ Histórico" / "‹ Estatísticas" no topo.
+- **Navegação:** barra de separadores fixa em baixo (Treino, Estatísticas, Histórico), que respeita a margem segura do iPhone. Fica escondida no ecrã de treino, no resumo do treino, na pré-visualização, no editor de treinos e no seletor de exercícios, que têm a sua própria barra em baixo. Nos sub-ecrãs (página de escolha, detalhe de um treino, perfil) fica visível, com o separador de onde vieram ativo, e há um "‹ Voltar" / "‹ Histórico" / "‹ Estatísticas" no topo.
 
 ## Biblioteca de exercícios (`js/library.js`)
 
@@ -214,6 +215,7 @@ Só contam treinos terminados. Sem nenhum, o separador mostra apenas um cartão 
   - Por baixo, tabela com as sessões desse exercício (data e séries), da mais recente para a mais antiga.
 
 ### Histórico (separador)
+- No topo, um cartão tocável "Perfil" (nome · idade e o peso atual; vazio: "Acrescenta o teu peso, altura e data de nascimento") que abre o perfil (ver abaixo).
 - Lista dos treinos terminados, do mais recente para o mais antigo, agrupada por mês: data e hora, nome do treino, duração, nº de exercícios e nº de recordes batidos. O treino a meio não aparece (está no ecrã principal).
 - Detalhe de um treino (`js/history-detail.js`):
   - Duração, total de séries, recordes, os abdominais (se o treino os tinha) e o resumo das reps: quantas séries ficaram abaixo, dentro e acima do intervalo do exercício (`repMin`–`repMax` planeados nesse treino; num exercício que não estava planeado, os da biblioteca).
@@ -223,8 +225,20 @@ Só contam treinos terminados. Sem nenhum, o separador mostra apenas um cartão 
 - O detalhe também abre a partir de um dia do calendário das Estatísticas; o botão de voltar leva ao ecrã de onde se veio.
 - **Apagar** um treino: sai logo do IndexedDB, a app volta ao ecrã de onde se veio (a lista do Histórico ou as Estatísticas) e mostra "Treino apagado · Desfazer" durante 6 s. Desfazer grava o mesmo registo outra vez. Sem diálogos.
 - No fundo, secção **"Cópia de segurança"**: total de treinos, Exportar / Importar em JSON e a versão da app em uso.
-  - Formato (versão 3): `{ "app": "gym-tracker", "version": 3, "exportedAt", "library": { muscles, exercises }, "routines", "workouts" }`. Os treinos vão tal como estão guardados (os antigos sem `variant` e com `type` em vez de `routine`). Ficheiros da versão 2 (sem `routines`) e 1 (também sem `library`) continuam a importar.
-  - Importar a biblioteca e os treinos guardados segue a regra dos treinos: **nada é apagado; nos `id` repetidos ganha o ficheiro**, e as variantes juntam-se (as que só existem no dispositivo ficam). Ordem: biblioteca, treinos guardados, treinos feitos.
+  - Formato (versão 4): `{ "app": "gym-tracker", "version": 4, "exportedAt", "library": { muscles, exercises }, "routines", "profile", "workouts" }`. Os treinos vão tal como estão guardados (os antigos sem `variant` e com `type` em vez de `routine`). Ficheiros da versão 3 (sem `profile`), 2 (também sem `routines`) e 1 (também sem `library`) continuam a importar.
+  - Importar a biblioteca e os treinos guardados segue a regra dos treinos: **nada é apagado; nos `id` repetidos ganha o ficheiro**, e as variantes juntam-se (as que só existem no dispositivo ficam). Ordem: biblioteca, treinos guardados, perfil, treinos feitos.
+  - Perfil, com a mesma regra: os campos do ficheiro com valor ganham (um `null` no ficheiro não apaga o do dispositivo); as pesagens juntam-se por data e, na mesma data, ganha o ficheiro. Um perfil vazio no ficheiro conta como não ter perfil.
+  - Como o ficheiro leva o perfil, tem dados pessoais: mais uma razão para nunca o commitar.
+
+### Perfil (`js/profile.js`, `js/profile-screen.js`)
+- Sub-ecrã do Histórico ("‹ Histórico"; separador Histórico ativo).
+- Cartão do peso: o peso atual (a pesagem mais recente) em destaque, com "Hoje" / "Há 3 dias", "Registar peso" (ação principal do ecrã) e, por baixo, a lista das pesagens da mais recente para a mais antiga (as de outros anos levam o ano), cada uma com ×.
+  - Registar peso: diálogo da app (`askForm`) com o peso (pré-preenchido com o último) e a data (`<input type="date">`, hoje por defeito, sem datas futuras). **Uma pesagem por dia**: a mesma data substitui a que lá estava.
+  - × numa pesagem: sai logo e mostra "Pesagem apagada · Desfazer" durante 6 s.
+- Cartão dos dados: nome, idade, data de nascimento e altura ("—" quando vazios) e "Editar dados", que abre um formulário com Cancelar / Guardar (como "Editar séries"). Todos opcionais; altura entre 50 e 250 cm (inteiro), data de nascimento não futura.
+- Dados: `meta.profile = { name, heightCm, birthDate: "AAAA-MM-DD", weights: [{ date: "AAAA-MM-DD", kg }] }`, com as pesagens por ordem de data. As datas são dias locais (`dayToDate`), nunca convertidas para UTC.
+- A idade calcula-se ao mostrar (`ageOn`), nunca se guarda. Quem nasceu a 29/02 faz anos a 1/03 nos anos comuns.
+- Não entra na sincronização (v4) por agora: decidir quando se fizer a v4.
 
 ### Cálculos (`js/progress.js`)
 Sessão anterior, variante da última sessão (`lastUsedVariant`), "sobe o peso", melhor série, recordes, comparação entre séries (`compareSet` para ↑ ↓ =, `compareSetDetail` para ↑ peso / ↑ reps), nº de séries diferente do treino guardado (`setCountChanges`), resumo das reps, sessões de um exercício (`exerciseHistory`) e 1RM estimado (`estimatedOneRepMax`) estão em `js/progress.js`: só funções puras (sem DOM nem base de dados), usadas no treino, no resumo do treino, na pré-visualização, no ecrã principal, no Histórico e nas Estatísticas. Tudo o que compara pesos recebe a variante: a primeira sessão de cada (exercício, variante) é o ponto de partida dos recordes, e os "Recordes recentes" mostram no máximo um por exercício, com o nome da variante quando não é a padrão. As regras de dias, semanas e meses (foguinhos, progresso da semana, dias com treino, resumo do mês) estão em `js/workouts.js`. Nada disto se guarda: calcula-se sempre a partir dos treinos, por isso editar ou apagar um treino atualiza tudo sozinho.
@@ -239,6 +253,7 @@ Trabalha uma fase de cada vez; não avances sem eu pedir.
 4. **v4:** sincronização com um repositório privado `gym-data` via API do GitHub (um ficheiro JSON por treino, token fine-grained guardado no dispositivo). Opcional, em Histórico → Sincronização (ver "Partilha").
    - **Apagar um treino tem de apagar também o ficheiro correspondente no `gym-data`** (senão volta na sincronização seguinte). Editar um treino atualiza o ficheiro. Atenção ao "Desfazer": só se apaga no `gym-data` depois de o aviso desaparecer, ou volta-se a criar o ficheiro ao desfazer.
    - Sincroniza também a biblioteca (um ficheiro, com as variantes e os exercícios criados na app), os treinos guardados (um ficheiro) e os campos `variant` e `routine` dos treinos.
+   - O perfil (dados pessoais) fica de fora por agora; decidir na altura.
 5. **v5 (concluída, feita antes da v4):** treinos personalizados. Treinos guardados no IndexedDB, criados e editados na app a partir da biblioteca; `plan.json` passa a ser só o plano inicial; criar exercícios na app; alterar a lista na pré-visualização ("Só desta vez" / "Guardar no treino"). Ver "Treinos guardados", "Página de escolha", "Pré-visualização", "Editor de treinos" e "Seletor de exercícios".
 6. **v6 (concluída, feita antes da v4 e da v5):** biblioteca de exercícios (`exercises.json` como semente, guardada no IndexedDB) e variantes por exercício (ver "Biblioteca de exercícios").
 7. **Mais tarde (obrigatória antes de partilhar a app):** renomear e arquivar exercícios da biblioteca na app (nunca apagar: o histórico depende dos `id`).

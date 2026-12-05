@@ -1,21 +1,26 @@
-// Cópia de segurança: exportar os treinos feitos, os treinos guardados e a
-// biblioteca de exercícios para um ficheiro JSON e importá-los de volta.
+// Cópia de segurança: exportar os treinos feitos, os treinos guardados, a
+// biblioteca de exercícios e o perfil para um ficheiro JSON e importá-los
+// de volta.
 //
-// Formato do ficheiro (versão 3):
-// { "app": "gym-tracker", "version": 3, "exportedAt": "...",
+// Formato do ficheiro (versão 4):
+// { "app": "gym-tracker", "version": 4, "exportedAt": "...",
 //   "library": { "muscles": [ ... ], "exercises": [ ... ] },
 //   "routines": [ ... ],
+//   "profile": { "name", "heightCm", "birthDate", "weights": [ { "date", "kg" } ] },
 //   "workouts": [ ... ] }
 //
-// Versões anteriores continuam a importar: a 2 não tinha "routines" e a 1
-// (antes das variantes) também não tinha "library".
+// Versões anteriores continuam a importar: a 3 não tinha "profile", a 2
+// também não tinha "routines" e a 1 (antes das variantes) nem "library".
+//
+// O ficheiro tem dados pessoais (o perfil): nunca o pôr no repositório.
 
 import { getAllWorkouts } from './workouts.js';
 import { getLibrary } from './library.js';
 import { getRoutines } from './routines.js';
+import { getProfile, isDay, LIMITS } from './profile.js';
 import { todayStamp } from './format.js';
 
-const FORMAT_VERSION = 3;
+const FORMAT_VERSION = 4;
 
 /**
  * Exporta todos os treinos e a biblioteca. Devolve quantos treinos foram
@@ -29,6 +34,7 @@ export async function exportWorkouts() {
     exportedAt: new Date().toISOString(),
     library: getLibrary(),
     routines: getRoutines(),
+    profile: await getProfile(),
     workouts, // tal como estão guardados (os antigos ficam sem "variant" e com "type")
   };
   const fileName = `delta-${todayStamp()}.json`;
@@ -65,8 +71,9 @@ function download(file) {
 
 /**
  * Lê e valida um ficheiro de cópia de segurança.
- * Devolve { workouts, library, routines } (library / routines = null nos
- * ficheiros que não os têm), ou lança um erro com uma mensagem legível.
+ * Devolve { workouts, library, routines, profile } (library / routines /
+ * profile = null nos ficheiros que não os têm), ou lança um erro com uma
+ * mensagem legível.
  */
 export async function readBackupFile(file) {
   let data;
@@ -105,7 +112,46 @@ export async function readBackupFile(file) {
     });
   }
 
-  return { workouts, library, routines };
+  let profile = null;
+  if (!Array.isArray(data) && data.profile !== undefined) {
+    const problem = findProfileProblem(data.profile);
+    if (problem) throw new Error(`Perfil: ${problem}.`);
+    const cleaned = cleanProfile(data.profile);
+    // Um perfil vazio (exportado antes de se preencher) não tem nada para importar.
+    const isEmpty = !cleaned.name && cleaned.heightCm === null && !cleaned.birthDate && cleaned.weights.length === 0;
+    profile = isEmpty ? null : cleaned;
+  }
+
+  return { workouts, library, routines, profile };
+}
+
+// ---------- Perfil ----------
+
+/** Verifica o perfil ({ name, heightCm, birthDate, weights }). Devolve o problema, ou null. */
+function findProfileProblem(p) {
+  if (!p || typeof p !== 'object') return 'não é um objeto';
+  if (p.name != null && (typeof p.name !== 'string' || p.name.length > LIMITS.nameLength)) return 'nome inválido';
+  if (p.heightCm != null && !(Number.isFinite(p.heightCm) && p.heightCm >= LIMITS.heightMin && p.heightCm <= LIMITS.heightMax)) {
+    return 'altura inválida';
+  }
+  if (p.birthDate != null && !isDay(p.birthDate)) return 'data de nascimento inválida';
+  if (p.weights !== undefined) {
+    if (!Array.isArray(p.weights)) return 'lista de pesagens inválida';
+    for (const w of p.weights) {
+      if (!isDay(w?.date) || !(Number.isFinite(w.kg) && w.kg > 0 && w.kg <= LIMITS.kgMax)) return 'pesagem inválida';
+    }
+  }
+  return null;
+}
+
+/** Copia só os campos do perfil; os que faltam ficam null (não apagam nada ao importar). */
+function cleanProfile(p) {
+  return {
+    name: p.name || null,
+    heightCm: p.heightCm ?? null,
+    birthDate: p.birthDate ?? null,
+    weights: (p.weights ?? []).map((w) => ({ date: w.date, kg: w.kg })),
+  };
 }
 
 // ---------- Treinos ----------
