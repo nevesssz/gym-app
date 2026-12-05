@@ -35,8 +35,15 @@ O repositório é **público** (GitHub Pages): tudo o que for commitado fica vis
 
 ## Design
 
-- Simples e funcional. Cores planas, **sem gradientes**, sem sombras exageradas, sem animações decorativas.
-  - Única exceção: o splash de arranque em `index.html` (o logo desenha-se traço a traço e desvanece). Dura menos de 1 s, tocar salta-o e não aparece com `prefers-reduced-motion`.
+- Simples e funcional. Cores planas, **sem gradientes**, sem sombras exageradas, sem animações decorativas. Só há duas animações, e nenhuma aparece com `prefers-reduced-motion`:
+  - O splash de arranque em `index.html` (o logo desenha-se traço a traço e desvanece). Dura menos de 1 s e tocar salta-o.
+  - As **transições entre ecrãs** (`showScreen(name, motion)` em `js/app.js`; CSS em "Transições entre ecrãs", no fim de `css/styles.css`), que dizem para onde se foi:
+    - `forward` (a página nova entra da direita): entrar num sub-ecrã. Início → Escolha → Pré-visualização → Editor / Seletor / Treino, "Continuar treino", Treino → Resumo, Histórico / Estatísticas → Detalhe, Histórico → Perfil.
+    - `back` (entra da esquerda): todos os "‹ …", Cancelar, "‹ Sair" do treino, "Concluir" do resumo, voltar depois de gravar ou apagar.
+    - `fade`: entre separadores. `none`: redesenhar o mesmo ecrã (Desfazer, importar, Editar séries, mudar de mês) e o arranque.
+    - Com a View Transitions API (`document.startViewTransition`, Safari 18+): as duas páginas deslizam 25 % da largura e trocam por fade, em 200 ms (fade entre separadores: 150 ms). A barra de separadores, a faixa da barra de estado e o aviso têm `view-transition-name` próprio e ficam parados. O `data-motion` no `<html>` escolhe a animação.
+    - Sem a API: só o ecrã novo entra (classes `enter-forward` / `enter-back` / `enter-fade`).
+    - Com a API, o ecrã só muda no frame seguinte: `showScreen` devolve uma promessa e as funções `go…` esperam por ela (ex.: o "Desfazer" só aparece depois de o ecrã mudar). Os callbacks passados aos ecrãs são sempre `() => go…(…)`, porque um listener de clique passava o evento como primeiro argumento.
 - Tema escuro por defeito.
 - Alvos de toque grandes (mínimo 48 px); vai ser usado com as mãos suadas.
 - Uma ação principal por ecrã, bem visível.
@@ -56,6 +63,7 @@ Tudo está definido em variáveis no topo de `css/styles.css`. **Não usar cores
 - **Profundidade:** sem sombras. A separação faz-se com os tons de cinzento; linhas de 1 px só em campos de texto, no topo da barra de separadores e nos diálogos.
 - **Tipografia:** fonte do sistema (`--font`). Tamanhos `--text-xs` a `--text-xl` (13, 15, 17, 22, 28 px); pesos 400 e 600. Números com `tabular-nums` (classe `.tabular`). Campos de texto com pelo menos 16 px (o iOS faz zoom abaixo disso).
 - **Toque:** alvos com `--tap-min` (48 px) no mínimo; botões normais com `--tap` (56 px).
+- **Movimento:** só nas transições entre ecrãs: `--motion-slide` (200 ms), `--motion-fade` (150 ms), `--motion-distance` (25 %) e `--motion-ease`.
 - **Componentes:** `.btn` (secundário), `.btn-primary` (no máximo um por ecrã), `.btn-ghost`, `.card` (com `.card-head` para título + valor), `.card-button` (cartão inteiro tocável), `.tag` / `.tag-accent`, `.accent-text`, `.week-bar` (marcadores), `.bottom-bar` (barra fixa em baixo com a ação do ecrã; `.bottom-bar-tabbar` quando há barra de separadores), `.toast` (aviso com "Desfazer"), `.segmented` / `.segment`, `.select` (dentro de `.select-wrap`, que desenha a seta), `.progress` (barra de progresso), `.month-nav` (‹ mês ›), `.calendar` / `.cal-day`, `.caption`, `.title`, `.field` + `.text-input` (campo com etiqueta), `.form-row` (campos lado a lado), `.form-error` (erro de um formulário, sem cor de estado), `.routine-list` / `.routine-item` (lista com ↑ ↓ ×, `js/exercise-list.js`), `.pick-item` (exercício do seletor, com a marca de escolhido).
 - **Navegação:** barra de separadores fixa em baixo (Treino, Estatísticas, Histórico), que respeita a margem segura do iPhone. Fica escondida no ecrã de treino, no resumo do treino, na pré-visualização, no editor de treinos e no seletor de exercícios, que têm a sua própria barra em baixo. Nos sub-ecrãs (página de escolha, detalhe de um treino, perfil) fica visível, com o separador de onde vieram ativo, e há um "‹ Voltar" / "‹ Histórico" / "‹ Estatísticas" no topo.
 

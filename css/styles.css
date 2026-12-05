@@ -56,6 +56,13 @@
   /* Altura do gráfico de evolução (Estatísticas) */
   --chart-height: 240px;
 
+  /* Transições entre ecrãs (ver "Transições" no fim). Só estas animações:
+     dizem para onde se foi (entrar num sub-ecrã, voltar, mudar de separador). */
+  --motion-slide: 200ms;     /* entrar / voltar */
+  --motion-fade: 150ms;      /* entre separadores */
+  --motion-distance: 25%;    /* quanto a página desliza (da largura) */
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1); /* rápida no início, suave no fim */
+
   /* Margem de cima das páginas: a barra de estado do iPhone (0 no PC) + 16 px.
      Na app instalada é maior (ver "Margens seguras" mais abaixo). */
   --page-top: calc(var(--space-2) + env(safe-area-inset-top));
@@ -1457,4 +1464,107 @@ dialog form {
 
 .text-input::placeholder {
   color: var(--color-text-2);
+}
+
+/* ---------- Transições entre ecrãs ---------- */
+
+/* Com a View Transitions API (app.js, showScreen): o browser fotografa o
+   ecrã antigo e o novo e anima as fotografias. O data-motion no <html> diz
+   qual: forward (entrar num sub-ecrã), back (voltar) ou fade (separadores).
+   A barra de separadores, a faixa da barra de estado e o aviso têm um nome
+   próprio: ficam parados em vez de deslizarem com a página. */
+.tabbar {
+  view-transition-name: tabbar;
+}
+
+.status-bar-bg {
+  view-transition-name: status-bar;
+}
+
+.toast {
+  view-transition-name: toast;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(*) {
+    animation-duration: var(--motion-slide);
+    animation-timing-function: var(--motion-ease);
+  }
+
+  /* A página antiga e a nova deslizam juntas e trocam por fade. plus-lighter
+     (o mesmo que o browser usa no fade normal) soma as duas imagens: como as
+     opacidades somam sempre 1, a meio não fica nada transparente. */
+  html[data-motion]::view-transition-old(root),
+  html[data-motion]::view-transition-new(root) {
+    mix-blend-mode: plus-lighter;
+  }
+
+  html[data-motion="forward"]::view-transition-old(root) {
+    animation: var(--motion-slide) var(--motion-ease) both motion-out-left;
+  }
+
+  html[data-motion="forward"]::view-transition-new(root) {
+    animation: var(--motion-slide) var(--motion-ease) both motion-in-right;
+  }
+
+  html[data-motion="back"]::view-transition-old(root) {
+    animation: var(--motion-slide) var(--motion-ease) both motion-out-right;
+  }
+
+  html[data-motion="back"]::view-transition-new(root) {
+    animation: var(--motion-slide) var(--motion-ease) both motion-in-left;
+  }
+
+  html[data-motion="fade"]::view-transition-group(*),
+  html[data-motion="fade"]::view-transition-old(root),
+  html[data-motion="fade"]::view-transition-new(root) {
+    animation-duration: var(--motion-fade);
+  }
+
+  /* Sem a API (browsers mais antigos): só o ecrã novo entra. */
+  .screen.enter-forward {
+    animation: var(--motion-slide) var(--motion-ease) both motion-in-right;
+  }
+
+  .screen.enter-back {
+    animation: var(--motion-slide) var(--motion-ease) both motion-in-left;
+  }
+
+  .screen.enter-fade {
+    animation: var(--motion-fade) ease-out both motion-fade-in;
+  }
+}
+
+@keyframes motion-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(var(--motion-distance));
+  }
+}
+
+@keyframes motion-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--motion-distance)));
+  }
+}
+
+@keyframes motion-out-left {
+  to {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--motion-distance)));
+  }
+}
+
+@keyframes motion-out-right {
+  to {
+    opacity: 0;
+    transform: translateX(var(--motion-distance));
+  }
+}
+
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
 }

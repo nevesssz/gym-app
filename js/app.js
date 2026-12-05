@@ -48,8 +48,62 @@ let toastScreen = null;
 // exercícios (Cancelar / ...).
 const withoutTabbar = ['workout', 'summary', 'preview', 'editor', 'picker'];
 
-/** Mostra um ecrã e esconde os outros. */
-function showScreen(name) {
+// ---------- Transições entre ecrãs ----------
+// 'forward': entrar num sub-ecrã (a página nova vem da direita);
+// 'back': voltar (vem da esquerda); 'fade': entre separadores;
+// 'none': sem animação (ex.: redesenhar o mesmo ecrã).
+// Com a View Transitions API, o browser tira uma "fotografia" do ecrã antigo
+// e anima-a para o novo (o CSS está em styles.css, "Transições"). Sem ela,
+// só o ecrã novo entra, com uma animação CSS. Com "reduzir movimento" no
+// sistema, nada anima.
+
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+// A transição em curso: só essa pode limpar o data-motion do <html> no fim
+// (uma transição nova cancela a anterior, que ainda acaba depois).
+let currentTransition = null;
+
+/**
+ * Mostra um ecrã com uma transição (ver acima). Devolve uma promessa que
+ * resolve quando o ecrã já mudou: com a API, a mudança só acontece no frame
+ * seguinte, por isso quem precisa do ecrã novo (ex.: o "Desfazer") espera.
+ */
+function showScreen(name, motion = 'none') {
+  const update = () => switchScreen(name);
+  if (motion === 'none' || name === currentScreen || reduceMotion.matches) {
+    update();
+    return Promise.resolve();
+  }
+
+  if (document.startViewTransition) {
+    const root = document.documentElement;
+    root.dataset.motion = motion; // escolhe a animação no CSS
+    const transition = document.startViewTransition(update);
+    currentTransition = transition;
+    transition.ready.catch(() => {}); // cancelada por outra: não é um erro
+    transition.finished
+      .catch(() => {})
+      .finally(() => {
+        if (currentTransition === transition) delete root.dataset.motion;
+      });
+    return transition.updateCallbackDone;
+  }
+
+  update();
+  animateIn(screens[name], motion);
+  return Promise.resolve();
+}
+
+/** Sem a View Transitions API: só o ecrã novo anima (classes enter-* no CSS). */
+function animateIn(el, motion) {
+  el.classList.remove('enter-forward', 'enter-back', 'enter-fade');
+  void el.offsetWidth; // obriga o browser a recomeçar a animação
+  el.classList.add(`enter-${motion}`);
+  el.addEventListener('animationend', () => el.classList.remove(`enter-${motion}`), { once: true });
+}
+
+/** Mostra um ecrã e esconde os outros (sem animação). */
+function switchScreen(name) {
   currentScreen = name;
   for (const [key, el] of Object.entries(screens)) {
     el.hidden = key !== name;
@@ -88,29 +142,37 @@ document.getElementById('update-button').addEventListener('click', (event) => {
 });
 
 // ---------- Navegação ----------
-// Começar um treino: Início → Escolha → Pré-visualização → Treino.
+// Começar um treino: Início → Escolha → Pré-visualização → Treino → Resumo.
+// Cada go…(motion) desenha o ecrã e mostra-o com a transição `motion`
+// (ver "Transições entre ecrãs"). Os callbacks passados aos ecrãs são
+// sempre funções novas, () => go…(…): um listener de clique passava o
+// evento como primeiro argumento.
 
-async function goHome() {
-  await renderHome({ onStart: goChoose, onOpenWorkout: goWorkout });
-  showScreen('home');
+async function goHome(motion = 'none') {
+  await renderHome({ onStart: () => goChoose('forward'), onOpenWorkout: goWorkout });
+  await showScreen('home', motion);
 }
 
 /** Página de escolha (os treinos guardados), aberta pelo botão "Começar treino". */
-async function goChoose() {
-  await renderChoose({ onSelect: goPreview, onNew: () => goEditor(null, 'choose'), onBack: goHome });
-  showScreen('choose');
+async function goChoose(motion = 'none') {
+  await renderChoose({
+    onSelect: (routineId) => goPreview(routineId, 'forward'),
+    onNew: () => goEditor(null, 'choose'),
+    onBack: () => goHome('back'),
+  });
+  await showScreen('choose', motion);
 }
 
 /** Pré-visualização de um treino guardado, antes de o começar. */
-async function goPreview(routineId) {
+async function goPreview(routineId, motion = 'none') {
   await renderPreview(findRoutine(routineId), {
     onStart: goWorkout,
     onContinue: goWorkout,
-    onBack: goChoose,
+    onBack: () => goChoose('back'),
     onEdit: () => goEditor(routineId, 'preview'),
     pick: (excluded) => pickExercises(excluded, 'preview'),
   });
-  showScreen('preview');
+  await showScreen('preview', motion);
 }
 
 /**
@@ -118,14 +180,14 @@ async function goPreview(routineId) {
  * se veio ('choose' ou 'preview'): "Cancelar" volta lá tal como estava;
  * depois de gravar, volta lá redesenhado.
  */
-function goEditor(routineId, from) {
+async function goEditor(routineId, from) {
   renderEditor(routineId ? findRoutine(routineId) : null, {
-    onSaved: (routine) => (from === 'preview' ? goPreview(routine.id) : goChoose()),
-    onCancel: () => showScreen(from),
+    onSaved: (routine) => (from === 'preview' ? goPreview(routine.id, 'back') : goChoose('back')),
+    onCancel: () => showScreen(from, 'back'),
     onDeleted: routineDeleted,
     pick: (excluded) => pickExercises(excluded, 'editor'),
   });
-  showScreen('editor');
+  await showScreen('editor', 'forward');
 }
 
 /**
@@ -135,19 +197,19 @@ function goEditor(routineId, from) {
  */
 function pickExercises(excluded, returnTo) {
   return new Promise((resolve) => {
-    const finish = (ids) => {
-      showScreen(returnTo);
+    const finish = async (ids) => {
+      await showScreen(returnTo, 'back');
       resolve(ids);
     };
     renderPicker({ excluded, onDone: finish, onCancel: () => finish(null) });
-    showScreen('picker');
+    showScreen('picker', 'forward');
   });
 }
 
 /** Depois de apagar um treino guardado: volta à escolha e mostra "Desfazer". */
 async function routineDeleted(deleted) {
   toastScreen = 'choose';
-  await goChoose();
+  await goChoose('back');
   showToast('Treino apagado', {
     actionLabel: 'Desfazer',
     onAction: async () => {
@@ -159,40 +221,42 @@ async function routineDeleted(deleted) {
 
 async function goWorkout(workout) {
   // Ao terminar o treino abre o resumo; com "‹ Sair" volta ao início.
-  await openWorkout(workout, { onExit: (finished) => (finished ? goSummary(finished) : goHome()) });
-  showScreen('workout');
+  await openWorkout(workout, {
+    onExit: (finished) => (finished ? goSummary(finished) : goHome('back')),
+  });
+  await showScreen('workout', 'forward');
 }
 
 /** Resumo de um treino que acabou de terminar; "Concluir" volta ao início. */
 async function goSummary(workout) {
-  await renderSummary(workout.id, { onDone: goHome });
-  showScreen('summary');
+  await renderSummary(workout.id, { onDone: () => goHome('back') });
+  await showScreen('summary', 'forward');
 }
 
 /**
  * Estatísticas. `keepMonth`: true ao voltar do detalhe de um treino (fica no
  * mesmo mês); ao tocar no separador abre no mês atual.
  */
-async function goStats({ keepMonth = false } = {}) {
+async function goStats({ keepMonth = false, motion = 'none' } = {}) {
   await renderStats({ keepMonth, onOpenWorkout: (id) => goDetail(id, 'stats') });
-  showScreen('stats');
+  await showScreen('stats', motion);
 }
 
-async function goHistory() {
+async function goHistory(motion = 'none') {
   await renderHistory({ onOpen: (id) => goDetail(id, 'history'), onOpenProfile: goProfile });
-  showScreen('history');
+  await showScreen('history', motion);
 }
 
 /** Perfil, aberto no topo do Histórico. */
 async function goProfile() {
-  await openProfile({ onBack: goHistory });
-  showScreen('profile');
+  await openProfile({ onBack: () => goHistory('back') });
+  await showScreen('profile', 'forward');
 }
 
 // De onde se pode abrir o detalhe de um treino, e como se volta para lá.
 const detailOrigins = {
-  history: { label: '‹ Histórico', back: goHistory },
-  stats: { label: '‹ Estatísticas', back: () => goStats({ keepMonth: true }) },
+  history: { label: '‹ Histórico', back: (motion) => goHistory(motion) },
+  stats: { label: '‹ Estatísticas', back: (motion) => goStats({ keepMonth: true, motion }) },
 };
 
 /** Detalhe de um treino, aberto a partir de `from` ('history' ou 'stats'). */
@@ -200,10 +264,10 @@ async function goDetail(id, from) {
   parentTab.detail = from; // o separador de onde se veio fica ativo
   await openWorkoutDetail(id, {
     backLabel: detailOrigins[from].label,
-    onBack: detailOrigins[from].back,
+    onBack: () => detailOrigins[from].back('back'),
     onDeleted: (workout) => workoutDeleted(workout, from),
   });
-  showScreen('detail');
+  await showScreen('detail', 'forward');
 }
 
 /**
@@ -213,20 +277,21 @@ async function goDetail(id, from) {
  */
 async function workoutDeleted(workout, from) {
   toastScreen = from;
-  await detailOrigins[from].back();
+  await detailOrigins[from].back('back');
   showToast('Treino apagado', {
     actionLabel: 'Desfazer',
     onAction: async () => {
       await saveWorkout(workout);
-      if (currentScreen === from) await detailOrigins[from].back();
+      if (currentScreen === from) await detailOrigins[from].back('none');
     },
   });
 }
 
+// Entre separadores: fade.
 const tabActions = {
-  home: goHome,
-  stats: () => goStats(),
-  history: goHistory,
+  home: () => goHome('fade'),
+  stats: () => goStats({ motion: 'fade' }),
+  history: () => goHistory('fade'),
 };
 
 tabbar.addEventListener('click', (event) => {
