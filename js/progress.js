@@ -79,16 +79,23 @@ export function bestSet(sets) {
 }
 
 /**
- * Compara uma série com a série correspondente da sessão anterior.
- * Primeiro o peso, depois as reps (a mesma regra da "melhor série"):
- * 24 kg × 6 depois de 22 kg × 8 conta como subida.
- * Devolve 'up', 'down', 'same', ou null se não houver série anterior.
+ * Compara uma série com a série correspondente da sessão anterior, dizendo
+ * o que subiu. Primeiro o peso, depois as reps (a mesma regra da "melhor
+ * série"): 24 kg × 6 depois de 22 kg × 8 conta como subida de peso.
+ * Devolve 'kg' (mais peso), 'reps' (o mesmo peso, mais reps), 'same',
+ * 'down', ou null se não houver série anterior.
  */
-export function compareSet(set, previousSet) {
+export function compareSetDetail(set, previousSet) {
   if (!previousSet) return null;
-  if (set.kg !== previousSet.kg) return set.kg > previousSet.kg ? 'up' : 'down';
-  if (set.reps !== previousSet.reps) return set.reps > previousSet.reps ? 'up' : 'down';
+  if (set.kg !== previousSet.kg) return set.kg > previousSet.kg ? 'kg' : 'down';
+  if (set.reps !== previousSet.reps) return set.reps > previousSet.reps ? 'reps' : 'down';
   return 'same';
+}
+
+/** Como compareSetDetail, mas só 'up', 'down', 'same' ou null (o Histórico mostra ↑ ↓ =). */
+export function compareSet(set, previousSet) {
+  const detail = compareSetDetail(set, previousSet);
+  return detail === 'kg' || detail === 'reps' ? 'up' : detail;
 }
 
 /** Onde ficam as reps face ao intervalo do plano: 'below', 'within' ou 'above'. */
@@ -121,6 +128,24 @@ export function estimatedOneRepMax(set) {
 /** Total de séries registadas num treino. */
 export function countSets(workout) {
   return workout.exercises.reduce((total, e) => total + e.sets.length, 0);
+}
+
+/**
+ * Exercícios em que o nº de séries registadas num treino é diferente do
+ * alvo de um treino guardado: [{ id, done, planned }], pela ordem do treino
+ * guardado. `targets`: os exercícios do treino guardado com o alvo
+ * (withTarget). Os exercícios sem séries não contam (saltar um exercício não
+ * é querer 0 séries), nem os que não estão no treino guardado.
+ */
+export function setCountChanges(workout, targets) {
+  const changes = [];
+  for (const target of targets) {
+    const entry = workout.exercises.find((e) => e.id === target.id);
+    if (entry && entry.sets.length > 0 && entry.sets.length !== target.sets) {
+      changes.push({ id: target.id, done: entry.sets.length, planned: target.sets });
+    }
+  }
+  return changes;
 }
 
 // ---------- Evolução de um exercício (Estatísticas) ----------

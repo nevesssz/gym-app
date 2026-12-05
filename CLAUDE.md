@@ -56,7 +56,7 @@ Tudo está definido em variáveis no topo de `css/styles.css`. **Não usar cores
 - **Tipografia:** fonte do sistema (`--font`). Tamanhos `--text-xs` a `--text-xl` (13, 15, 17, 22, 28 px); pesos 400 e 600. Números com `tabular-nums` (classe `.tabular`). Campos de texto com pelo menos 16 px (o iOS faz zoom abaixo disso).
 - **Toque:** alvos com `--tap-min` (48 px) no mínimo; botões normais com `--tap` (56 px).
 - **Componentes:** `.btn` (secundário), `.btn-primary` (no máximo um por ecrã), `.btn-ghost`, `.card` (com `.card-head` para título + valor), `.card-button` (cartão inteiro tocável), `.tag` / `.tag-accent`, `.accent-text`, `.week-bar` (marcadores), `.bottom-bar` (barra fixa em baixo com a ação do ecrã; `.bottom-bar-tabbar` quando há barra de separadores), `.toast` (aviso com "Desfazer"), `.segmented` / `.segment`, `.select` (dentro de `.select-wrap`, que desenha a seta), `.progress` (barra de progresso), `.month-nav` (‹ mês ›), `.calendar` / `.cal-day`, `.caption`, `.title`, `.field` + `.text-input` (campo com etiqueta), `.form-row` (campos lado a lado), `.form-error` (erro de um formulário, sem cor de estado), `.routine-list` / `.routine-item` (lista com ↑ ↓ ×, `js/exercise-list.js`), `.pick-item` (exercício do seletor, com a marca de escolhido).
-- **Navegação:** barra de separadores fixa em baixo (Treino, Estatísticas, Histórico), que respeita a margem segura do iPhone. Fica escondida no ecrã de treino, na pré-visualização, no editor de treinos e no seletor de exercícios, que têm a sua própria barra em baixo. Nos sub-ecrãs (página de escolha, detalhe de um treino) fica visível, com o separador de onde vieram ativo, e há um "‹ Voltar" / "‹ Histórico" / "‹ Estatísticas" no topo.
+- **Navegação:** barra de separadores fixa em baixo (Treino, Estatísticas, Histórico), que respeita a margem segura do iPhone. Fica escondida no ecrã de treino, no resumo do treino, na pré-visualização, no editor de treinos e no seletor de exercícios, que têm a sua própria barra em baixo. Nos sub-ecrãs (página de escolha, detalhe de um treino) fica visível, com o separador de onde vieram ativo, e há um "‹ Voltar" / "‹ Histórico" / "‹ Estatísticas" no topo.
 
 ## Biblioteca de exercícios (`js/library.js`)
 
@@ -187,8 +187,16 @@ Fluxo para começar um treino: Início → "Começar treino" → página de esco
   - O − / + do peso usa o `step` da variante, se tiver um.
 - Os exercícios, a ordem e o alvo vêm do próprio treino feito (`workoutExercises`, a partir de `routine`), não do treino guardado: editá-lo a meio não mexe no treino em curso. Etiqueta no topo: "Nome do treino · 3/8".
 - Navegação: Anterior, Saltar, Próximo exercício. No último exercício o botão passa a "Terminar treino".
-- Nos treinos com abdominais no fim (`routine.abs`), antes de terminar, perguntar "Abdominais? Sim / Não".
+- Nos treinos com abdominais no fim (`routine.abs`), antes de terminar, perguntar "Abdominais? Sim / Não". Nos outros, confirmar "Terminar treino?" (protege de um duplo toque em "Próximo" no penúltimo exercício).
+- Ao terminar, grava o treino e abre o Resumo (ver abaixo).
 - Gravar cada alteração imediatamente.
+
+### Resumo do treino (`js/summary-screen.js`)
+- Abre logo depois de "Terminar treino", com o treino já gravado (fechar a app aqui não perde nada; o treino está no Histórico). Sem barra de separadores; "Concluir" (ação principal) volta à página inicial.
+- "Treino concluído", nome e data; cartão com duração, total de séries, recordes, abdominais (se o treino os tinha) e "Não registados: …" (exercícios planeados sem séries).
+- Por exercício registado: variante (nos que têm variantes) e alvo deste treino, "Anterior (data): …" (a sessão anterior na mesma variante) e cada série comparada com a do mesmo número dessa sessão (`compareSetDetail`): **↑ peso**, **↑ reps** (mesmo peso, mais reps), **=** e **↓**. Só as subidas usam a cor de destaque. Sem série anterior, sem marca.
+- Etiqueta "Recorde · +X kg" (a mesma definição do ecrã principal) e a nota "Próxima vez: ↑ Sobe o peso" quando a dupla progressão o indica (`shouldIncrease` com o alvo deste treino: todas as séries planeadas feitas e todas em `repMax`).
+- **Nº de séries diferente do treino guardado** (o de agora, não a cópia em `routine`; `setCountChanges`): cartão com os exercícios e o botão secundário "Atualizar treino", que grava só os `sets` desses exercícios (`updateRoutineSets`, com `compactEntry`). Ignorar deixa tudo como está. Exercícios sem séries não contam como diferença; se o treino guardado foi apagado, ou o exercício não está nele, não há pergunta.
 
 ### Estatísticas (separador, `js/stats-screen.js`)
 Só contam treinos terminados. Sem nenhum, o separador mostra apenas um cartão a dizer que as estatísticas aparecem depois do primeiro treino. De cima para baixo:
@@ -219,7 +227,7 @@ Só contam treinos terminados. Sem nenhum, o separador mostra apenas um cartão 
   - Importar a biblioteca e os treinos guardados segue a regra dos treinos: **nada é apagado; nos `id` repetidos ganha o ficheiro**, e as variantes juntam-se (as que só existem no dispositivo ficam). Ordem: biblioteca, treinos guardados, treinos feitos.
 
 ### Cálculos (`js/progress.js`)
-Sessão anterior, variante da última sessão (`lastUsedVariant`), "sobe o peso", melhor série, recordes, comparação entre séries, resumo das reps, sessões de um exercício (`exerciseHistory`) e 1RM estimado (`estimatedOneRepMax`) estão em `js/progress.js`: só funções puras (sem DOM nem base de dados), usadas no treino, na pré-visualização, no ecrã principal, no Histórico e nas Estatísticas. Tudo o que compara pesos recebe a variante: a primeira sessão de cada (exercício, variante) é o ponto de partida dos recordes, e os "Recordes recentes" mostram no máximo um por exercício, com o nome da variante quando não é a padrão. As regras de dias, semanas e meses (foguinhos, progresso da semana, dias com treino, resumo do mês) estão em `js/workouts.js`. Nada disto se guarda: calcula-se sempre a partir dos treinos, por isso editar ou apagar um treino atualiza tudo sozinho.
+Sessão anterior, variante da última sessão (`lastUsedVariant`), "sobe o peso", melhor série, recordes, comparação entre séries (`compareSet` para ↑ ↓ =, `compareSetDetail` para ↑ peso / ↑ reps), nº de séries diferente do treino guardado (`setCountChanges`), resumo das reps, sessões de um exercício (`exerciseHistory`) e 1RM estimado (`estimatedOneRepMax`) estão em `js/progress.js`: só funções puras (sem DOM nem base de dados), usadas no treino, no resumo do treino, na pré-visualização, no ecrã principal, no Histórico e nas Estatísticas. Tudo o que compara pesos recebe a variante: a primeira sessão de cada (exercício, variante) é o ponto de partida dos recordes, e os "Recordes recentes" mostram no máximo um por exercício, com o nome da variante quando não é a padrão. As regras de dias, semanas e meses (foguinhos, progresso da semana, dias com treino, resumo do mês) estão em `js/workouts.js`. Nada disto se guarda: calcula-se sempre a partir dos treinos, por isso editar ou apagar um treino atualiza tudo sozinho.
 
 ## Fases
 

@@ -54,7 +54,8 @@ let state = null;
 //   setCounts,  séries escolhidas com − / + neste treino: { exerciseId: n }
 //   rows,       valores à vista: [{ kg, reps }, ...] (null = vazio)
 //   timerId,
-//   onExit,     função para voltar ao ecrã principal
+//   onExit,     função chamada ao sair: onExit(workout) se o treino acabou
+//               de terminar (abre o resumo), onExit(null) com "‹ Sair"
 // }
 
 /** Abre o ecrã de treino para `workout`. */
@@ -93,7 +94,7 @@ export async function openWorkout(workout, { onExit }) {
     </nav>
   `;
 
-  section.querySelector('#wk-home').addEventListener('click', leave);
+  section.querySelector('#wk-home').addEventListener('click', () => leave());
   section.querySelector('#wk-prev').addEventListener('click', () => goTo(state.index - 1));
   section.querySelector('#wk-skip').addEventListener('click', skip);
   section.querySelector('#wk-next').addEventListener('click', next);
@@ -131,12 +132,13 @@ function updateTimer() {
 // Ao voltar à app, atualiza logo (sem esperar pelo próximo tique).
 document.addEventListener('visibilitychange', updateTimer);
 
-function leave() {
+/** Sai do ecrã. `finished`: o treino acabou de terminar. */
+function leave(finished = false) {
   clearInterval(state.timerId);
   hideToast(); // "Série removida · Desfazer" só vale neste ecrã
-  const { onExit } = state;
+  const { onExit, workout } = state;
   state = null;
-  onExit();
+  onExit(finished ? workout : null);
 }
 
 // ---------- Desenhar o exercício atual ----------
@@ -542,5 +544,5 @@ async function finish() {
     showSaveError(error);
     return;
   }
-  leave();
+  leave(true); // abre o resumo
 }

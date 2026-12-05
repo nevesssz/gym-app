@@ -542,7 +542,8 @@ input:focus-visible {
 #preview,
 #editor,
 #picker,
-#workout {
+#workout,
+#summary {
   min-height: calc(100dvh - var(--page-top) - var(--space-2) - env(safe-area-inset-bottom));
 }
 
@@ -791,6 +792,16 @@ input:focus-visible {
 
 .cmp-up {
   color: var(--color-accent);
+}
+
+/* Resumo do treino: a comparação tem texto ("↑ peso", "↑ reps"), por isso
+   a última coluna fica com a largura do que lá está. */
+.set-list-wide li {
+  grid-template-columns: var(--space-3) minmax(0, 1fr) auto;
+}
+
+.set-list-wide .cmp {
+  text-align: right;
 }
 
 /* Editar séries: peso | reps | remover */

@@ -112,6 +112,25 @@ export async function saveRoutine(routine) {
   routines = next;
 }
 
+/**
+ * Muda o nº de séries de alguns exercícios de um treino guardado (o resumo
+ * no fim do treino: "Atualizar treino"). `changes`: [{ id, sets }].
+ * As reps ficam como estavam. Devolve o treino gravado, ou null se já não existir.
+ */
+export async function updateRoutineSets(routineId, changes) {
+  const routine = findRoutine(routineId);
+  if (!routine) return null;
+  const exercises = routine.exercises.map((entry) => {
+    const change = changes.find((c) => c.id === entry.id);
+    if (!change) return entry;
+    const { repMin, repMax } = withTarget(entry);
+    return compactEntry(entry.id, { sets: change.sets, repMin, repMax });
+  });
+  const updated = { ...routine, exercises };
+  await saveRoutine(updated);
+  return updated;
+}
+
 /** Apaga um treino. Devolve { routine, index } para o "Desfazer" (restoreRoutine). */
 export async function deleteRoutine(id) {
   const index = routines.findIndex((r) => r.id === id);

@@ -10,6 +10,7 @@ import { renderPreview } from './preview-screen.js';
 import { renderEditor } from './routine-editor.js';
 import { renderPicker } from './exercise-picker.js';
 import { openWorkout } from './workout-screen.js';
+import { renderSummary } from './summary-screen.js';
 import { renderStats } from './stats-screen.js';
 import { renderHistory } from './history-screen.js';
 import { openWorkoutDetail } from './history-detail.js';
@@ -26,6 +27,7 @@ const screens = {
   editor: document.getElementById('editor'),
   picker: document.getElementById('picker'),
   workout: document.getElementById('workout'),
+  summary: document.getElementById('summary'),
   stats: document.getElementById('stats'),
   history: document.getElementById('history'),
   detail: document.getElementById('detail'),
@@ -39,9 +41,10 @@ const parentTab = { choose: 'home', preview: 'home', detail: 'history' };
 let toastScreen = null;
 
 // Ecrãs com a sua própria barra em baixo, onde a barra de separadores sai:
-// o treino (Anterior / Saltar / Próximo), a pré-visualização (Começar
-// treino), o editor de treinos e o seletor de exercícios (Cancelar / ...).
-const withoutTabbar = ['workout', 'preview', 'editor', 'picker'];
+// o treino (Anterior / Saltar / Próximo), o resumo no fim (Concluir), a
+// pré-visualização (Começar treino), o editor de treinos e o seletor de
+// exercícios (Cancelar / ...).
+const withoutTabbar = ['workout', 'summary', 'preview', 'editor', 'picker'];
 
 /** Mostra um ecrã e esconde os outros. */
 function showScreen(name) {
@@ -153,8 +156,15 @@ async function routineDeleted(deleted) {
 }
 
 async function goWorkout(workout) {
-  await openWorkout(workout, { onExit: goHome });
+  // Ao terminar o treino abre o resumo; com "‹ Sair" volta ao início.
+  await openWorkout(workout, { onExit: (finished) => (finished ? goSummary(finished) : goHome()) });
   showScreen('workout');
+}
+
+/** Resumo de um treino que acabou de terminar; "Concluir" volta ao início. */
+async function goSummary(workout) {
+  await renderSummary(workout.id, { onDone: goHome });
+  showScreen('summary');
 }
 
 /**
