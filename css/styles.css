@@ -287,7 +287,7 @@ input:focus-visible {
   color: var(--color-on-accent);
 }
 
-/* Texto na cor de destaque (ex.: "Semana garantida"). */
+/* Texto na cor de destaque (ex.: "Semana perfeita"). */
 .accent-text {
   color: var(--color-accent);
   font-weight: var(--weight-bold);
